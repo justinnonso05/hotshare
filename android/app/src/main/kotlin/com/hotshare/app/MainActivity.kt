@@ -14,8 +14,11 @@ import kotlin.concurrent.thread
 
 class MainActivity : FlutterActivity() {
     private val channelName = "com.hotshare.app/share_target"
+    private val clipboardChannelName = "com.hotshare.app/clipboard"
     private var methodChannel: MethodChannel? = null
+    private var clipboardChannel: MethodChannel? = null
     private var pendingSharedFiles = mutableListOf<String>()
+    private var pendingSharedText: String? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -60,11 +63,44 @@ class MainActivity : FlutterActivity() {
             }
         }
 
+        clipboardChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, clipboardChannelName).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "getClipboardText" -> {
+                        try {
+                            val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            if (clipboard.hasPrimaryClip()) {
+                                val item = clipboard.primaryClip?.getItemAt(0)
+                                val text = item?.text?.toString() ?: ""
+                                val isSensitive = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                                    clipboard.primaryClipDescription?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true
+                                } else {
+                                    false
+                                }
+                                result.success(mapOf("text" to text, "sensitive" to isSensitive))
+                            } else {
+                                result.success(null)
+                            }
+                        } catch (e: Exception) {
+                            result.error("CLIPBOARD_ERROR", e.message, null)
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+
         // Deliver pending files if already extracted before engine was ready
         if (pendingSharedFiles.isNotEmpty()) {
             val files = ArrayList(pendingSharedFiles)
             pendingSharedFiles.clear()
             methodChannel?.invokeMethod("onFilesShared", files)
+        }
+
+        if (pendingSharedText != null) {
+            val text = pendingSharedText
+            pendingSharedText = null
+            clipboardChannel?.invokeMethod("onTextShared", text)
         }
     }
 
@@ -90,8 +126,13 @@ class MainActivity : FlutterActivity() {
             } else {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)
                 if (!text.isNullOrEmpty()) {
-                    // Save shared text into a text file so transfer engine can send it
-                    processSharedText(text)
+                    runOnUiThread {
+                        if (clipboardChannel != null) {
+                            clipboardChannel?.invokeMethod("onTextShared", text)
+                        } else {
+                            pendingSharedText = text
+                        }
+                    }
                 }
             }
         } else if (action == Intent.ACTION_SEND_MULTIPLE) {

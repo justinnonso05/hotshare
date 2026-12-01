@@ -351,10 +351,12 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
                     ? [
                         DeviceBubble(
                           name: conn.peerName,
-                          platform: conn.peerName.toLowerCase().contains('pc') ||
-                                  conn.peerName.toLowerCase().contains('win')
-                              ? 'windows'
-                              : 'android',
+                          platform: conn.peerPlatform.isNotEmpty
+                              ? conn.peerPlatform
+                              : (conn.peerName.toLowerCase().contains('pc') ||
+                                      conn.peerName.toLowerCase().contains('win')
+                                  ? 'windows'
+                                  : 'android'),
                           isConnected: true,
                           isTransferring: active.isActive,
                           transferProgress: active.progress,

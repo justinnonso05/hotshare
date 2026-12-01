@@ -1521,16 +1521,797 @@ class TransfersCompanion extends UpdateCompanion<Transfer> {
   }
 }
 
+class $ClipItemsTable extends ClipItems
+    with TableInfo<$ClipItemsTable, ClipItem> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ClipItemsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _textContentMeta = const VerificationMeta(
+    'textContent',
+  );
+  @override
+  late final GeneratedColumn<String> textContent = GeneratedColumn<String>(
+    'text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _previewMeta = const VerificationMeta(
+    'preview',
+  );
+  @override
+  late final GeneratedColumn<String> preview = GeneratedColumn<String>(
+    'preview',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _contentHashMeta = const VerificationMeta(
+    'contentHash',
+  );
+  @override
+  late final GeneratedColumn<String> contentHash = GeneratedColumn<String>(
+    'content_hash',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sourceDeviceIdMeta = const VerificationMeta(
+    'sourceDeviceId',
+  );
+  @override
+  late final GeneratedColumn<String> sourceDeviceId = GeneratedColumn<String>(
+    'source_device_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _targetDeviceIdMeta = const VerificationMeta(
+    'targetDeviceId',
+  );
+  @override
+  late final GeneratedColumn<String> targetDeviceId = GeneratedColumn<String>(
+    'target_device_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _directionMeta = const VerificationMeta(
+    'direction',
+  );
+  @override
+  late final GeneratedColumn<String> direction = GeneratedColumn<String>(
+    'direction',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  @override
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _sizeCharsMeta = const VerificationMeta(
+    'sizeChars',
+  );
+  @override
+  late final GeneratedColumn<int> sizeChars = GeneratedColumn<int>(
+    'size_chars',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pinnedMeta = const VerificationMeta('pinned');
+  @override
+  late final GeneratedColumn<bool> pinned = GeneratedColumn<bool>(
+    'pinned',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("pinned" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _sensitiveMeta = const VerificationMeta(
+    'sensitive',
+  );
+  @override
+  late final GeneratedColumn<bool> sensitive = GeneratedColumn<bool>(
+    'sensitive',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("sensitive" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  @override
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'created_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _deliveredAtMeta = const VerificationMeta(
+    'deliveredAt',
+  );
+  @override
+  late final GeneratedColumn<int> deliveredAt = GeneratedColumn<int>(
+    'delivered_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    textContent,
+    preview,
+    contentHash,
+    sourceDeviceId,
+    targetDeviceId,
+    direction,
+    status,
+    sizeChars,
+    pinned,
+    sensitive,
+    createdAt,
+    deliveredAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'clip_items';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ClipItem> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('text')) {
+      context.handle(
+        _textContentMeta,
+        textContent.isAcceptableOrUnknown(data['text']!, _textContentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_textContentMeta);
+    }
+    if (data.containsKey('preview')) {
+      context.handle(
+        _previewMeta,
+        preview.isAcceptableOrUnknown(data['preview']!, _previewMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_previewMeta);
+    }
+    if (data.containsKey('content_hash')) {
+      context.handle(
+        _contentHashMeta,
+        contentHash.isAcceptableOrUnknown(
+          data['content_hash']!,
+          _contentHashMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_contentHashMeta);
+    }
+    if (data.containsKey('source_device_id')) {
+      context.handle(
+        _sourceDeviceIdMeta,
+        sourceDeviceId.isAcceptableOrUnknown(
+          data['source_device_id']!,
+          _sourceDeviceIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sourceDeviceIdMeta);
+    }
+    if (data.containsKey('target_device_id')) {
+      context.handle(
+        _targetDeviceIdMeta,
+        targetDeviceId.isAcceptableOrUnknown(
+          data['target_device_id']!,
+          _targetDeviceIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('direction')) {
+      context.handle(
+        _directionMeta,
+        direction.isAcceptableOrUnknown(data['direction']!, _directionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_directionMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('size_chars')) {
+      context.handle(
+        _sizeCharsMeta,
+        sizeChars.isAcceptableOrUnknown(data['size_chars']!, _sizeCharsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sizeCharsMeta);
+    }
+    if (data.containsKey('pinned')) {
+      context.handle(
+        _pinnedMeta,
+        pinned.isAcceptableOrUnknown(data['pinned']!, _pinnedMeta),
+      );
+    }
+    if (data.containsKey('sensitive')) {
+      context.handle(
+        _sensitiveMeta,
+        sensitive.isAcceptableOrUnknown(data['sensitive']!, _sensitiveMeta),
+      );
+    }
+    if (data.containsKey('created_at')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['created_at']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('delivered_at')) {
+      context.handle(
+        _deliveredAtMeta,
+        deliveredAt.isAcceptableOrUnknown(
+          data['delivered_at']!,
+          _deliveredAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ClipItem map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ClipItem(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      textContent: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}text'],
+      )!,
+      preview: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}preview'],
+      )!,
+      contentHash: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}content_hash'],
+      )!,
+      sourceDeviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source_device_id'],
+      )!,
+      targetDeviceId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}target_device_id'],
+      ),
+      direction: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}direction'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      sizeChars: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}size_chars'],
+      )!,
+      pinned: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}pinned'],
+      )!,
+      sensitive: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}sensitive'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      deliveredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}delivered_at'],
+      ),
+    );
+  }
+
+  @override
+  $ClipItemsTable createAlias(String alias) {
+    return $ClipItemsTable(attachedDatabase, alias);
+  }
+}
+
+class ClipItem extends DataClass implements Insertable<ClipItem> {
+  final String id;
+  final String textContent;
+  final String preview;
+  final String contentHash;
+  final String sourceDeviceId;
+  final String? targetDeviceId;
+  final String direction;
+  final String status;
+  final int sizeChars;
+  final bool pinned;
+  final bool sensitive;
+  final int createdAt;
+  final int? deliveredAt;
+  const ClipItem({
+    required this.id,
+    required this.textContent,
+    required this.preview,
+    required this.contentHash,
+    required this.sourceDeviceId,
+    this.targetDeviceId,
+    required this.direction,
+    required this.status,
+    required this.sizeChars,
+    required this.pinned,
+    required this.sensitive,
+    required this.createdAt,
+    this.deliveredAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['text'] = Variable<String>(textContent);
+    map['preview'] = Variable<String>(preview);
+    map['content_hash'] = Variable<String>(contentHash);
+    map['source_device_id'] = Variable<String>(sourceDeviceId);
+    if (!nullToAbsent || targetDeviceId != null) {
+      map['target_device_id'] = Variable<String>(targetDeviceId);
+    }
+    map['direction'] = Variable<String>(direction);
+    map['status'] = Variable<String>(status);
+    map['size_chars'] = Variable<int>(sizeChars);
+    map['pinned'] = Variable<bool>(pinned);
+    map['sensitive'] = Variable<bool>(sensitive);
+    map['created_at'] = Variable<int>(createdAt);
+    if (!nullToAbsent || deliveredAt != null) {
+      map['delivered_at'] = Variable<int>(deliveredAt);
+    }
+    return map;
+  }
+
+  ClipItemsCompanion toCompanion(bool nullToAbsent) {
+    return ClipItemsCompanion(
+      id: Value(id),
+      textContent: Value(textContent),
+      preview: Value(preview),
+      contentHash: Value(contentHash),
+      sourceDeviceId: Value(sourceDeviceId),
+      targetDeviceId: targetDeviceId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(targetDeviceId),
+      direction: Value(direction),
+      status: Value(status),
+      sizeChars: Value(sizeChars),
+      pinned: Value(pinned),
+      sensitive: Value(sensitive),
+      createdAt: Value(createdAt),
+      deliveredAt: deliveredAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(deliveredAt),
+    );
+  }
+
+  factory ClipItem.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ClipItem(
+      id: serializer.fromJson<String>(json['id']),
+      textContent: serializer.fromJson<String>(json['textContent']),
+      preview: serializer.fromJson<String>(json['preview']),
+      contentHash: serializer.fromJson<String>(json['contentHash']),
+      sourceDeviceId: serializer.fromJson<String>(json['sourceDeviceId']),
+      targetDeviceId: serializer.fromJson<String?>(json['targetDeviceId']),
+      direction: serializer.fromJson<String>(json['direction']),
+      status: serializer.fromJson<String>(json['status']),
+      sizeChars: serializer.fromJson<int>(json['sizeChars']),
+      pinned: serializer.fromJson<bool>(json['pinned']),
+      sensitive: serializer.fromJson<bool>(json['sensitive']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      deliveredAt: serializer.fromJson<int?>(json['deliveredAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'textContent': serializer.toJson<String>(textContent),
+      'preview': serializer.toJson<String>(preview),
+      'contentHash': serializer.toJson<String>(contentHash),
+      'sourceDeviceId': serializer.toJson<String>(sourceDeviceId),
+      'targetDeviceId': serializer.toJson<String?>(targetDeviceId),
+      'direction': serializer.toJson<String>(direction),
+      'status': serializer.toJson<String>(status),
+      'sizeChars': serializer.toJson<int>(sizeChars),
+      'pinned': serializer.toJson<bool>(pinned),
+      'sensitive': serializer.toJson<bool>(sensitive),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'deliveredAt': serializer.toJson<int?>(deliveredAt),
+    };
+  }
+
+  ClipItem copyWith({
+    String? id,
+    String? textContent,
+    String? preview,
+    String? contentHash,
+    String? sourceDeviceId,
+    Value<String?> targetDeviceId = const Value.absent(),
+    String? direction,
+    String? status,
+    int? sizeChars,
+    bool? pinned,
+    bool? sensitive,
+    int? createdAt,
+    Value<int?> deliveredAt = const Value.absent(),
+  }) => ClipItem(
+    id: id ?? this.id,
+    textContent: textContent ?? this.textContent,
+    preview: preview ?? this.preview,
+    contentHash: contentHash ?? this.contentHash,
+    sourceDeviceId: sourceDeviceId ?? this.sourceDeviceId,
+    targetDeviceId: targetDeviceId.present
+        ? targetDeviceId.value
+        : this.targetDeviceId,
+    direction: direction ?? this.direction,
+    status: status ?? this.status,
+    sizeChars: sizeChars ?? this.sizeChars,
+    pinned: pinned ?? this.pinned,
+    sensitive: sensitive ?? this.sensitive,
+    createdAt: createdAt ?? this.createdAt,
+    deliveredAt: deliveredAt.present ? deliveredAt.value : this.deliveredAt,
+  );
+  ClipItem copyWithCompanion(ClipItemsCompanion data) {
+    return ClipItem(
+      id: data.id.present ? data.id.value : this.id,
+      textContent: data.textContent.present
+          ? data.textContent.value
+          : this.textContent,
+      preview: data.preview.present ? data.preview.value : this.preview,
+      contentHash: data.contentHash.present
+          ? data.contentHash.value
+          : this.contentHash,
+      sourceDeviceId: data.sourceDeviceId.present
+          ? data.sourceDeviceId.value
+          : this.sourceDeviceId,
+      targetDeviceId: data.targetDeviceId.present
+          ? data.targetDeviceId.value
+          : this.targetDeviceId,
+      direction: data.direction.present ? data.direction.value : this.direction,
+      status: data.status.present ? data.status.value : this.status,
+      sizeChars: data.sizeChars.present ? data.sizeChars.value : this.sizeChars,
+      pinned: data.pinned.present ? data.pinned.value : this.pinned,
+      sensitive: data.sensitive.present ? data.sensitive.value : this.sensitive,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      deliveredAt: data.deliveredAt.present
+          ? data.deliveredAt.value
+          : this.deliveredAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ClipItem(')
+          ..write('id: $id, ')
+          ..write('textContent: $textContent, ')
+          ..write('preview: $preview, ')
+          ..write('contentHash: $contentHash, ')
+          ..write('sourceDeviceId: $sourceDeviceId, ')
+          ..write('targetDeviceId: $targetDeviceId, ')
+          ..write('direction: $direction, ')
+          ..write('status: $status, ')
+          ..write('sizeChars: $sizeChars, ')
+          ..write('pinned: $pinned, ')
+          ..write('sensitive: $sensitive, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('deliveredAt: $deliveredAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    textContent,
+    preview,
+    contentHash,
+    sourceDeviceId,
+    targetDeviceId,
+    direction,
+    status,
+    sizeChars,
+    pinned,
+    sensitive,
+    createdAt,
+    deliveredAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ClipItem &&
+          other.id == this.id &&
+          other.textContent == this.textContent &&
+          other.preview == this.preview &&
+          other.contentHash == this.contentHash &&
+          other.sourceDeviceId == this.sourceDeviceId &&
+          other.targetDeviceId == this.targetDeviceId &&
+          other.direction == this.direction &&
+          other.status == this.status &&
+          other.sizeChars == this.sizeChars &&
+          other.pinned == this.pinned &&
+          other.sensitive == this.sensitive &&
+          other.createdAt == this.createdAt &&
+          other.deliveredAt == this.deliveredAt);
+}
+
+class ClipItemsCompanion extends UpdateCompanion<ClipItem> {
+  final Value<String> id;
+  final Value<String> textContent;
+  final Value<String> preview;
+  final Value<String> contentHash;
+  final Value<String> sourceDeviceId;
+  final Value<String?> targetDeviceId;
+  final Value<String> direction;
+  final Value<String> status;
+  final Value<int> sizeChars;
+  final Value<bool> pinned;
+  final Value<bool> sensitive;
+  final Value<int> createdAt;
+  final Value<int?> deliveredAt;
+  final Value<int> rowid;
+  const ClipItemsCompanion({
+    this.id = const Value.absent(),
+    this.textContent = const Value.absent(),
+    this.preview = const Value.absent(),
+    this.contentHash = const Value.absent(),
+    this.sourceDeviceId = const Value.absent(),
+    this.targetDeviceId = const Value.absent(),
+    this.direction = const Value.absent(),
+    this.status = const Value.absent(),
+    this.sizeChars = const Value.absent(),
+    this.pinned = const Value.absent(),
+    this.sensitive = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.deliveredAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ClipItemsCompanion.insert({
+    required String id,
+    required String textContent,
+    required String preview,
+    required String contentHash,
+    required String sourceDeviceId,
+    this.targetDeviceId = const Value.absent(),
+    required String direction,
+    required String status,
+    required int sizeChars,
+    this.pinned = const Value.absent(),
+    this.sensitive = const Value.absent(),
+    required int createdAt,
+    this.deliveredAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       textContent = Value(textContent),
+       preview = Value(preview),
+       contentHash = Value(contentHash),
+       sourceDeviceId = Value(sourceDeviceId),
+       direction = Value(direction),
+       status = Value(status),
+       sizeChars = Value(sizeChars),
+       createdAt = Value(createdAt);
+  static Insertable<ClipItem> custom({
+    Expression<String>? id,
+    Expression<String>? textContent,
+    Expression<String>? preview,
+    Expression<String>? contentHash,
+    Expression<String>? sourceDeviceId,
+    Expression<String>? targetDeviceId,
+    Expression<String>? direction,
+    Expression<String>? status,
+    Expression<int>? sizeChars,
+    Expression<bool>? pinned,
+    Expression<bool>? sensitive,
+    Expression<int>? createdAt,
+    Expression<int>? deliveredAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (textContent != null) 'text': textContent,
+      if (preview != null) 'preview': preview,
+      if (contentHash != null) 'content_hash': contentHash,
+      if (sourceDeviceId != null) 'source_device_id': sourceDeviceId,
+      if (targetDeviceId != null) 'target_device_id': targetDeviceId,
+      if (direction != null) 'direction': direction,
+      if (status != null) 'status': status,
+      if (sizeChars != null) 'size_chars': sizeChars,
+      if (pinned != null) 'pinned': pinned,
+      if (sensitive != null) 'sensitive': sensitive,
+      if (createdAt != null) 'created_at': createdAt,
+      if (deliveredAt != null) 'delivered_at': deliveredAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ClipItemsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? textContent,
+    Value<String>? preview,
+    Value<String>? contentHash,
+    Value<String>? sourceDeviceId,
+    Value<String?>? targetDeviceId,
+    Value<String>? direction,
+    Value<String>? status,
+    Value<int>? sizeChars,
+    Value<bool>? pinned,
+    Value<bool>? sensitive,
+    Value<int>? createdAt,
+    Value<int?>? deliveredAt,
+    Value<int>? rowid,
+  }) {
+    return ClipItemsCompanion(
+      id: id ?? this.id,
+      textContent: textContent ?? this.textContent,
+      preview: preview ?? this.preview,
+      contentHash: contentHash ?? this.contentHash,
+      sourceDeviceId: sourceDeviceId ?? this.sourceDeviceId,
+      targetDeviceId: targetDeviceId ?? this.targetDeviceId,
+      direction: direction ?? this.direction,
+      status: status ?? this.status,
+      sizeChars: sizeChars ?? this.sizeChars,
+      pinned: pinned ?? this.pinned,
+      sensitive: sensitive ?? this.sensitive,
+      createdAt: createdAt ?? this.createdAt,
+      deliveredAt: deliveredAt ?? this.deliveredAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (textContent.present) {
+      map['text'] = Variable<String>(textContent.value);
+    }
+    if (preview.present) {
+      map['preview'] = Variable<String>(preview.value);
+    }
+    if (contentHash.present) {
+      map['content_hash'] = Variable<String>(contentHash.value);
+    }
+    if (sourceDeviceId.present) {
+      map['source_device_id'] = Variable<String>(sourceDeviceId.value);
+    }
+    if (targetDeviceId.present) {
+      map['target_device_id'] = Variable<String>(targetDeviceId.value);
+    }
+    if (direction.present) {
+      map['direction'] = Variable<String>(direction.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (sizeChars.present) {
+      map['size_chars'] = Variable<int>(sizeChars.value);
+    }
+    if (pinned.present) {
+      map['pinned'] = Variable<bool>(pinned.value);
+    }
+    if (sensitive.present) {
+      map['sensitive'] = Variable<bool>(sensitive.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (deliveredAt.present) {
+      map['delivered_at'] = Variable<int>(deliveredAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ClipItemsCompanion(')
+          ..write('id: $id, ')
+          ..write('textContent: $textContent, ')
+          ..write('preview: $preview, ')
+          ..write('contentHash: $contentHash, ')
+          ..write('sourceDeviceId: $sourceDeviceId, ')
+          ..write('targetDeviceId: $targetDeviceId, ')
+          ..write('direction: $direction, ')
+          ..write('status: $status, ')
+          ..write('sizeChars: $sizeChars, ')
+          ..write('pinned: $pinned, ')
+          ..write('sensitive: $sensitive, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('deliveredAt: $deliveredAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $DevicesTable devices = $DevicesTable(this);
   late final $TransfersTable transfers = $TransfersTable(this);
+  late final $ClipItemsTable clipItems = $ClipItemsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [devices, transfers];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    devices,
+    transfers,
+    clipItems,
+  ];
 }
 
 typedef $$DevicesTableCreateCompanionBuilder =
@@ -2235,6 +3016,362 @@ typedef $$TransfersTableProcessedTableManager =
       Transfer,
       PrefetchHooks Function()
     >;
+typedef $$ClipItemsTableCreateCompanionBuilder =
+    ClipItemsCompanion Function({
+      required String id,
+      required String textContent,
+      required String preview,
+      required String contentHash,
+      required String sourceDeviceId,
+      Value<String?> targetDeviceId,
+      required String direction,
+      required String status,
+      required int sizeChars,
+      Value<bool> pinned,
+      Value<bool> sensitive,
+      required int createdAt,
+      Value<int?> deliveredAt,
+      Value<int> rowid,
+    });
+typedef $$ClipItemsTableUpdateCompanionBuilder =
+    ClipItemsCompanion Function({
+      Value<String> id,
+      Value<String> textContent,
+      Value<String> preview,
+      Value<String> contentHash,
+      Value<String> sourceDeviceId,
+      Value<String?> targetDeviceId,
+      Value<String> direction,
+      Value<String> status,
+      Value<int> sizeChars,
+      Value<bool> pinned,
+      Value<bool> sensitive,
+      Value<int> createdAt,
+      Value<int?> deliveredAt,
+      Value<int> rowid,
+    });
+
+class $$ClipItemsTableFilterComposer
+    extends Composer<_$AppDatabase, $ClipItemsTable> {
+  $$ClipItemsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get textContent => $composableBuilder(
+    column: $table.textContent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get preview => $composableBuilder(
+    column: $table.preview,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get contentHash => $composableBuilder(
+    column: $table.contentHash,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourceDeviceId => $composableBuilder(
+    column: $table.sourceDeviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get targetDeviceId => $composableBuilder(
+    column: $table.targetDeviceId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get sizeChars => $composableBuilder(
+    column: $table.sizeChars,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get sensitive => $composableBuilder(
+    column: $table.sensitive,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ClipItemsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ClipItemsTable> {
+  $$ClipItemsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get textContent => $composableBuilder(
+    column: $table.textContent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get preview => $composableBuilder(
+    column: $table.preview,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get contentHash => $composableBuilder(
+    column: $table.contentHash,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourceDeviceId => $composableBuilder(
+    column: $table.sourceDeviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get targetDeviceId => $composableBuilder(
+    column: $table.targetDeviceId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get direction => $composableBuilder(
+    column: $table.direction,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get sizeChars => $composableBuilder(
+    column: $table.sizeChars,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get pinned => $composableBuilder(
+    column: $table.pinned,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get sensitive => $composableBuilder(
+    column: $table.sensitive,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ClipItemsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ClipItemsTable> {
+  $$ClipItemsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get textContent => $composableBuilder(
+    column: $table.textContent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get preview =>
+      $composableBuilder(column: $table.preview, builder: (column) => column);
+
+  GeneratedColumn<String> get contentHash => $composableBuilder(
+    column: $table.contentHash,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourceDeviceId => $composableBuilder(
+    column: $table.sourceDeviceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get targetDeviceId => $composableBuilder(
+    column: $table.targetDeviceId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get direction =>
+      $composableBuilder(column: $table.direction, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get sizeChars =>
+      $composableBuilder(column: $table.sizeChars, builder: (column) => column);
+
+  GeneratedColumn<bool> get pinned =>
+      $composableBuilder(column: $table.pinned, builder: (column) => column);
+
+  GeneratedColumn<bool> get sensitive =>
+      $composableBuilder(column: $table.sensitive, builder: (column) => column);
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<int> get deliveredAt => $composableBuilder(
+    column: $table.deliveredAt,
+    builder: (column) => column,
+  );
+}
+
+class $$ClipItemsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ClipItemsTable,
+          ClipItem,
+          $$ClipItemsTableFilterComposer,
+          $$ClipItemsTableOrderingComposer,
+          $$ClipItemsTableAnnotationComposer,
+          $$ClipItemsTableCreateCompanionBuilder,
+          $$ClipItemsTableUpdateCompanionBuilder,
+          (ClipItem, BaseReferences<_$AppDatabase, $ClipItemsTable, ClipItem>),
+          ClipItem,
+          PrefetchHooks Function()
+        > {
+  $$ClipItemsTableTableManager(_$AppDatabase db, $ClipItemsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ClipItemsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ClipItemsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ClipItemsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> textContent = const Value.absent(),
+                Value<String> preview = const Value.absent(),
+                Value<String> contentHash = const Value.absent(),
+                Value<String> sourceDeviceId = const Value.absent(),
+                Value<String?> targetDeviceId = const Value.absent(),
+                Value<String> direction = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> sizeChars = const Value.absent(),
+                Value<bool> pinned = const Value.absent(),
+                Value<bool> sensitive = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<int?> deliveredAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ClipItemsCompanion(
+                id: id,
+                textContent: textContent,
+                preview: preview,
+                contentHash: contentHash,
+                sourceDeviceId: sourceDeviceId,
+                targetDeviceId: targetDeviceId,
+                direction: direction,
+                status: status,
+                sizeChars: sizeChars,
+                pinned: pinned,
+                sensitive: sensitive,
+                createdAt: createdAt,
+                deliveredAt: deliveredAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String textContent,
+                required String preview,
+                required String contentHash,
+                required String sourceDeviceId,
+                Value<String?> targetDeviceId = const Value.absent(),
+                required String direction,
+                required String status,
+                required int sizeChars,
+                Value<bool> pinned = const Value.absent(),
+                Value<bool> sensitive = const Value.absent(),
+                required int createdAt,
+                Value<int?> deliveredAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ClipItemsCompanion.insert(
+                id: id,
+                textContent: textContent,
+                preview: preview,
+                contentHash: contentHash,
+                sourceDeviceId: sourceDeviceId,
+                targetDeviceId: targetDeviceId,
+                direction: direction,
+                status: status,
+                sizeChars: sizeChars,
+                pinned: pinned,
+                sensitive: sensitive,
+                createdAt: createdAt,
+                deliveredAt: deliveredAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ClipItemsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ClipItemsTable,
+      ClipItem,
+      $$ClipItemsTableFilterComposer,
+      $$ClipItemsTableOrderingComposer,
+      $$ClipItemsTableAnnotationComposer,
+      $$ClipItemsTableCreateCompanionBuilder,
+      $$ClipItemsTableUpdateCompanionBuilder,
+      (ClipItem, BaseReferences<_$AppDatabase, $ClipItemsTable, ClipItem>),
+      ClipItem,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2243,4 +3380,6 @@ class $AppDatabaseManager {
       $$DevicesTableTableManager(_db, _db.devices);
   $$TransfersTableTableManager get transfers =>
       $$TransfersTableTableManager(_db, _db.transfers);
+  $$ClipItemsTableTableManager get clipItems =>
+      $$ClipItemsTableTableManager(_db, _db.clipItems);
 }

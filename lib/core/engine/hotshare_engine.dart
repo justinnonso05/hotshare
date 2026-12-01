@@ -74,6 +74,14 @@ class HotShareEngine {
 
   // Security, Identity & Pairing
   bool _isAuthenticated = false;
+  String? _authenticatedPeerId;
+  String? _authenticatedPeerName;
+
+  String? get authenticatedPeerId => _authenticatedPeerId;
+  String? get authenticatedPeerName => _authenticatedPeerName;
+
+  final Map<String, Timer> _pendingClipTimers = {};
+  final Set<String> _ignoreNextChangeHashes = {};
   List<int>? _nonceC;
   List<int>? _nonceS;
   String? _pairingCode;
@@ -97,6 +105,13 @@ class HotShareEngine {
     try {
       final cutoff = DateTime.now().subtract(const Duration(days: 90));
       await _db.purgeOldTransfers(cutoff);
+      await _db.pruneClips(retentionDays: 7, maxItems: 200);
+    } catch (_) {}
+  }
+
+  Future<void> pruneClips({required int retentionDays, required int maxItems}) async {
+    try {
+      await _db.pruneClips(retentionDays: retentionDays, maxItems: maxItems);
     } catch (_) {}
   }
 
@@ -146,6 +161,10 @@ class HotShareEngine {
       setAutoAccept(cmd.enabled);
     } else if (cmd is RespondToTransferOfferCommand) {
       _respondToOffer(cmd.transferId, cmd.accept);
+    } else if (cmd is SendClipCommand) {
+      _sendClip(cmd.text, targetDeviceId: cmd.targetDeviceId);
+    } else if (cmd is RetryClipCommand) {
+      _retryClip(cmd.clipId);
     }
   }
 
@@ -345,6 +364,12 @@ class HotShareEngine {
     _server?.close(force: true);
     _server = null;
     _isAuthenticated = false;
+    _authenticatedPeerId = null;
+    _authenticatedPeerName = null;
+    for (final timer in _pendingClipTimers.values) {
+      timer.cancel();
+    }
+    _pendingClipTimers.clear();
     _eventController.add(const PeerStateEvent(isConnected: false));
     AndroidForegroundServiceManager.stop();
   }
@@ -418,6 +443,7 @@ class HotShareEngine {
         'v': 2,
         'deviceId': _identity!.deviceId,
         'name': myName,
+        'platform': Platform.operatingSystem,
         'nonce': nonceS,
         'sig': sigS,
         'known': true,
@@ -427,6 +453,7 @@ class HotShareEngine {
       _eventController.add(PeerStateEvent(
         isConnected: true,
         peerName: peerName,
+        peerPlatform: peerPlatform,
         isPaired: true,
         isAuthenticated: false,
       ));
@@ -436,6 +463,7 @@ class HotShareEngine {
         'v': 2,
         'deviceId': _identity!.deviceId,
         'name': myName,
+        'platform': Platform.operatingSystem,
         'nonce': nonceS,
         'known': false,
         'revoked': knownDevice != null && knownDevice.revoked,
@@ -445,6 +473,7 @@ class HotShareEngine {
       _eventController.add(PeerStateEvent(
         isConnected: true,
         peerName: peerName,
+        peerPlatform: peerPlatform,
         isPaired: false,
         isAuthenticated: false,
       ));
@@ -458,6 +487,10 @@ class HotShareEngine {
 
     final peerId = m['deviceId'] as String;
     final peerName = m['name'] as String;
+    final peerPlatform = (m['platform'] as String?) ?? '';
+    if (peerPlatform.isNotEmpty) {
+      _pendingPeerPlatform = peerPlatform;
+    }
     final nonceS = List<int>.from(m['nonce'] as List);
     _nonceS = nonceS;
     final isKnown = m['known'] == true;
@@ -471,6 +504,7 @@ class HotShareEngine {
       _eventController.add(PeerStateEvent(
         isConnected: true,
         peerName: peerName,
+        peerPlatform: _pendingPeerPlatform ?? '',
         isPaired: false,
         isAuthenticated: false,
       ));
@@ -487,11 +521,15 @@ class HotShareEngine {
         _eventController.add(PeerStateEvent(
           isConnected: true,
           peerName: peerName,
+          peerPlatform: _pendingPeerPlatform ?? '',
           isPaired: false,
           isAuthenticated: false,
         ));
         return;
       }
+
+      final effectivePlatform = peerPlatform.isNotEmpty ? peerPlatform : knownDevice.platform;
+      _pendingPeerPlatform = effectivePlatform;
 
       if (knownDevice.name != peerName &&
           peerName.isNotEmpty &&
@@ -518,11 +556,15 @@ class HotShareEngine {
 
         ws.add(jsonEncode({'t': 'auth', 'sig': sigC}));
         _isAuthenticated = true;
+        _authenticatedPeerId = peerId;
+        _authenticatedPeerName = peerName;
         _log('Authenticated with paired device: $peerName');
+        _sendPendingClips();
 
         _eventController.add(PeerStateEvent(
           isConnected: true,
           peerName: peerName,
+          peerPlatform: effectivePlatform,
           isPaired: true,
           isAuthenticated: true,
         ));
@@ -534,6 +576,7 @@ class HotShareEngine {
     _eventController.add(PeerStateEvent(
       isConnected: true,
       peerName: peerName,
+      peerPlatform: _pendingPeerPlatform ?? '',
       isPaired: false,
       isAuthenticated: false,
     ));
@@ -555,10 +598,14 @@ class HotShareEngine {
 
       if (valid) {
         _isAuthenticated = true;
+        _authenticatedPeerId = knownDevice.id;
+        _authenticatedPeerName = knownDevice.name;
         _log('Client authentication verified: ${knownDevice.name}');
+        _sendPendingClips();
         _eventController.add(PeerStateEvent(
           isConnected: true,
           peerName: knownDevice.name,
+          peerPlatform: _pendingPeerPlatform ?? knownDevice.platform,
           isPaired: true,
           isAuthenticated: true,
         ));
@@ -743,11 +790,14 @@ class HotShareEngine {
     ));
 
     _isAuthenticated = true;
+    _authenticatedPeerId = peerId;
+    _authenticatedPeerName = peerName;
     _pairingCode = null;
     _pairingExpiry = null;
     _pendingPeerPubKey = null;
 
     _log('Pairing successful with $peerName!');
+    _sendPendingClips();
     _eventController.add(PairingCompletedEvent(
       success: true,
       peerName: peerName,
@@ -756,6 +806,7 @@ class HotShareEngine {
     _eventController.add(PeerStateEvent(
       isConnected: true,
       peerName: peerName,
+      peerPlatform: _pendingPeerPlatform ?? '',
       isPaired: true,
       isAuthenticated: true,
     ));
@@ -795,7 +846,8 @@ class HotShareEngine {
     try {
       if (data is String) {
         final m = jsonDecode(data) as Map<String, dynamic>;
-        switch (m['t']) {
+        final type = m['type'] ?? m['t'];
+        switch (type) {
           case 'hello':
             await _onHello(m);
           case 'hello_ack':
@@ -814,6 +866,10 @@ class HotShareEngine {
             break;
           case 'text':
             _log('$peer says: ${m['body']}');
+          case 'clip':
+            await _onClip(m);
+          case 'clip_ack':
+            await _onClipAck(m);
           case 'offer':
             await _onOffer(m);
           case 'accept':
@@ -1290,6 +1346,19 @@ class HotShareEngine {
       final startTime = DateTime.now();
       var lastThrottle = DateTime.now();
       var sent = acceptedOffset;
+      _acked = acceptedOffset;
+
+      if (acceptedOffset > 0) {
+        _eventController.add(TransferProgressEvent(
+          id: id,
+          name: name,
+          bytesDone: acceptedOffset,
+          totalBytes: size,
+          progress: size == 0 ? 1.0 : (acceptedOffset / size).clamp(0.0, 1.0),
+          speedBytesPerSec: 0,
+          isSending: true,
+        ));
+      }
 
       DigestSink? shaAcc;
       ByteConversionSink? shaHasher;
@@ -1315,6 +1384,7 @@ class HotShareEngine {
           ws.add(chunk);
           sent += chunk.length;
           shaHasher?.add(chunk);
+          _lastActivityTime = DateTime.now();
 
           // Yield to event loop periodically so Flutter UI paints at 60/120fps without skipping frames
           if (sent % (kChunkSize * 8) == 0) {
@@ -1323,7 +1393,7 @@ class HotShareEngine {
 
           while (sent - _acked > kWindow) {
             _creditWaiter = Completer<void>();
-            await _creditWaiter!.future.timeout(const Duration(seconds: 20));
+            await _creditWaiter!.future.timeout(const Duration(seconds: 30));
             if (!_sending) throw 'Transfer cancelled';
             if (_socket != ws) throw 'Connection lost waiting for credit';
           }
@@ -1331,7 +1401,7 @@ class HotShareEngine {
           final now = DateTime.now();
           if (now.difference(lastThrottle) >= kProgressThrottleInterval) {
             final elapsed = now.difference(startTime).inMilliseconds / 1000.0;
-            final speed = elapsed > 0 ? (sent / elapsed) : 0.0;
+            final speed = elapsed > 0 ? ((sent - acceptedOffset) / elapsed) : 0.0;
             lastThrottle = now;
 
             _eventController.add(TransferProgressEvent(
@@ -1361,9 +1431,10 @@ class HotShareEngine {
         donePayload['sha256'] = shaHex;
       }
       ws.add(jsonEncode(donePayload));
+      _lastActivityTime = DateTime.now();
 
       final ok = await _resultWaiter!.future
-          .timeout(const Duration(seconds: 30), onTimeout: () => false);
+          .timeout(const Duration(seconds: 60), onTimeout: () => false);
 
       final durationSec = sent > 0
           ? DateTime.now().difference(startTime).inMilliseconds / 1000.0
@@ -1533,6 +1604,232 @@ class HotShareEngine {
       error: 'Transfer cancelled by user',
     ));
     _log('Transfer cancelled: $transferId');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Clipboard Sync Protocol & Handlers
+  // ---------------------------------------------------------------------------
+
+  void ignoreNextChangeHash(String hash) {
+    _ignoreNextChangeHashes.add(hash);
+    Timer(const Duration(seconds: 3), () {
+      _ignoreNextChangeHashes.remove(hash);
+    });
+  }
+
+  String _generatePreview(String text) {
+    final collapsed = text.replaceAll(RegExp(r'[\r\n\t]+'), ' ').trim();
+    if (collapsed.length <= 80) return collapsed;
+    return '${collapsed.substring(0, 80)}...';
+  }
+
+  String _generateUuidV4() {
+    final rand = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rand.nextInt(256));
+    bytes[6] = (bytes[6] & 0x0f) | 0x40; // RFC 4122 v4
+    bytes[8] = (bytes[8] & 0x3f) | 0x80; // variant
+    final hexStr = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+    return '${hexStr.substring(0, 8)}-${hexStr.substring(8, 12)}-${hexStr.substring(12, 16)}-${hexStr.substring(16, 20)}-${hexStr.substring(20)}';
+  }
+
+  Future<void> _sendClip(String text, {String? targetDeviceId}) async {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return;
+
+    final bytes = utf8.encode(text);
+    if (bytes.length > 1024 * 1024) {
+      _log('Clip rejected: Text size (${formatBytes(bytes.length)}) exceeds 1 MB limit');
+      return;
+    }
+
+    final hash = crypto.sha256.convert(bytes).toString();
+
+    // Loop prevention: check ignore set
+    if (_ignoreNextChangeHashes.contains(hash)) {
+      return;
+    }
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+
+    // 5-second deduplication update check
+    final fiveSecondsAgo = now - 5000;
+    final recent = await _db.findRecentClipByHash(hash, fiveSecondsAgo);
+    if (recent != null) {
+      await _db.updateClipTimestamp(recent.id, now);
+      return;
+    }
+
+    final id = _generateUuidV4();
+    final preview = _generatePreview(text);
+    final myDeviceId = _identity?.deviceId ?? 'local';
+    final targetId = targetDeviceId ?? _authenticatedPeerId;
+
+    final isReadyToSend = _isAuthenticated && _socket != null;
+    final initialStatus = isReadyToSend ? 'pending' : 'pending';
+
+    await _db.upsertClipItem(ClipItemsCompanion.insert(
+      id: id,
+      textContent: text,
+      preview: preview,
+      contentHash: hash,
+      sourceDeviceId: myDeviceId,
+      targetDeviceId: drift.Value(targetId),
+      direction: 'outgoing',
+      status: initialStatus,
+      sizeChars: text.length,
+      createdAt: now,
+    ));
+
+    if (isReadyToSend) {
+      _dispatchClip(id: id, text: text, hash: hash, createdAt: now);
+    }
+  }
+
+  void _dispatchClip({
+    required String id,
+    required String text,
+    required String hash,
+    required int createdAt,
+  }) {
+    final ws = _socket;
+    if (ws == null || !_isAuthenticated) return;
+
+    try {
+      ws.add(jsonEncode({
+        'type': 'clip',
+        'id': id,
+        'text': text,
+        'hash': hash,
+        'createdAt': createdAt,
+        'source': _identity?.deviceId ?? '',
+      }));
+
+      // Set timeout timer for 5 seconds
+      _pendingClipTimers[id]?.cancel();
+      _pendingClipTimers[id] = Timer(const Duration(seconds: 5), () async {
+        _pendingClipTimers.remove(id);
+        await _db.updateClipStatus(id, 'failed');
+        _eventController.add(ClipStatusUpdatedEvent(id: id, status: 'failed'));
+      });
+    } catch (e) {
+      _log('Failed to dispatch clip $id: $e');
+    }
+  }
+
+  Future<void> _retryClip(String clipId) async {
+    final clip = await _db.findClipById(clipId);
+    if (clip == null) return;
+
+    if (_isAuthenticated && _socket != null) {
+      await _db.updateClipStatus(clipId, 'pending');
+      _eventController.add(ClipStatusUpdatedEvent(id: clipId, status: 'pending'));
+      _dispatchClip(
+        id: clip.id,
+        text: clip.textContent,
+        hash: clip.contentHash,
+        createdAt: clip.createdAt,
+      );
+    }
+  }
+
+  Future<void> _sendPendingClips() async {
+    if (!_isAuthenticated || _socket == null) return;
+    try {
+      final pendingClips = await _db.getPendingClips(limit: 20);
+      for (final clip in pendingClips) {
+        _dispatchClip(
+          id: clip.id,
+          text: clip.textContent,
+          hash: clip.contentHash,
+          createdAt: clip.createdAt,
+        );
+      }
+    } catch (e) {
+      _log('Error sending pending clips: $e');
+    }
+  }
+
+  Future<void> _onClip(Map<String, dynamic> m) async {
+    final ws = _socket;
+    if (ws == null) return;
+
+    final id = m['id'] as String;
+    final text = (m['text'] as String?) ?? '';
+    final hash = (m['hash'] as String?) ?? '';
+    final createdAt = (m['createdAt'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch;
+    final source = (m['source'] as String?) ?? '';
+
+    // Loop prevention: Never forward clip back to the device it came from
+    if (source.isNotEmpty && source == _identity?.deviceId) {
+      return;
+    }
+
+    // Always acknowledge receipt immediately
+    ws.add(jsonEncode({
+      'type': 'clip_ack',
+      'id': id,
+    }));
+
+    if (text.trim().isEmpty) return;
+
+    final bytes = utf8.encode(text);
+    if (bytes.length > 1024 * 1024) {
+      _log('Incoming clip $id exceeds 1 MB limit; rejected');
+      return;
+    }
+
+    // Loop prevention: Add hash to ignore set with 3s expiry
+    ignoreNextChangeHash(hash);
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    final recent = await _db.findRecentClipByHash(hash, now - 5000);
+    if (recent != null) {
+      await _db.updateClipTimestamp(recent.id, createdAt);
+      return;
+    }
+
+    final preview = _generatePreview(text);
+    await _db.upsertClipItem(ClipItemsCompanion.insert(
+      id: id,
+      textContent: text,
+      preview: preview,
+      contentHash: hash,
+      sourceDeviceId: source,
+      targetDeviceId: drift.Value(_identity?.deviceId),
+      direction: 'incoming',
+      status: 'received',
+      sizeChars: text.length,
+      createdAt: createdAt,
+      deliveredAt: drift.Value(now),
+    ));
+
+    _eventController.add(ClipReceivedEvent(
+      id: id,
+      text: text,
+      preview: preview,
+      contentHash: hash,
+      sourceDeviceId: source,
+      targetDeviceId: _identity?.deviceId,
+      createdAt: createdAt,
+      sizeChars: text.length,
+    ));
+
+    _log('Received clip: $preview (${text.length} chars)');
+  }
+
+  Future<void> _onClipAck(Map<String, dynamic> m) async {
+    final id = m['id'] as String;
+    final timer = _pendingClipTimers.remove(id);
+    timer?.cancel();
+
+    final now = DateTime.now().millisecondsSinceEpoch;
+    await _db.updateClipStatus(id, 'delivered', deliveredAt: now);
+    _eventController.add(ClipStatusUpdatedEvent(
+      id: id,
+      status: 'delivered',
+      deliveredAt: now,
+    ));
+    _log('Clip $id marked delivered');
   }
 
   static String _hex(List<int> bytes) {

@@ -20,6 +20,15 @@ class AppSettings {
   final bool verifyIntegrity;
   final int chunkSizeKb;
 
+  // Clipboard sync settings
+  final bool clipboardSync;
+  final bool hasSeenClipboardExplainer;
+  final bool autoSendPcClips;
+  final bool writeReceivedClipsToSystem;
+  final int clipHistoryRetentionDays; // 1, 7, 30, -1 (forever), 0 (don't keep)
+  final int clipMaxItems; // default 200
+  final bool ignoreSensitiveClips;
+
   const AppSettings({
     this.deviceName = '',
     this.autoAcceptTrusted = true,
@@ -35,6 +44,13 @@ class AppSettings {
     this.reduceMotion = false,
     this.verifyIntegrity = true,
     this.chunkSizeKb = 256,
+    this.clipboardSync = false,
+    this.hasSeenClipboardExplainer = false,
+    this.autoSendPcClips = true,
+    this.writeReceivedClipsToSystem = false,
+    this.clipHistoryRetentionDays = 7,
+    this.clipMaxItems = 200,
+    this.ignoreSensitiveClips = true,
   });
 
   AppSettings copyWith({
@@ -52,6 +68,13 @@ class AppSettings {
     bool? reduceMotion,
     bool? verifyIntegrity,
     int? chunkSizeKb,
+    bool? clipboardSync,
+    bool? hasSeenClipboardExplainer,
+    bool? autoSendPcClips,
+    bool? writeReceivedClipsToSystem,
+    int? clipHistoryRetentionDays,
+    int? clipMaxItems,
+    bool? ignoreSensitiveClips,
   }) {
     return AppSettings(
       deviceName: deviceName ?? this.deviceName,
@@ -68,6 +91,16 @@ class AppSettings {
       reduceMotion: reduceMotion ?? this.reduceMotion,
       verifyIntegrity: verifyIntegrity ?? this.verifyIntegrity,
       chunkSizeKb: chunkSizeKb ?? this.chunkSizeKb,
+      clipboardSync: clipboardSync ?? this.clipboardSync,
+      hasSeenClipboardExplainer:
+          hasSeenClipboardExplainer ?? this.hasSeenClipboardExplainer,
+      autoSendPcClips: autoSendPcClips ?? this.autoSendPcClips,
+      writeReceivedClipsToSystem:
+          writeReceivedClipsToSystem ?? this.writeReceivedClipsToSystem,
+      clipHistoryRetentionDays:
+          clipHistoryRetentionDays ?? this.clipHistoryRetentionDays,
+      clipMaxItems: clipMaxItems ?? this.clipMaxItems,
+      ignoreSensitiveClips: ignoreSensitiveClips ?? this.ignoreSensitiveClips,
     );
   }
 }
@@ -112,6 +145,18 @@ class SettingsNotifier extends Notifier<AppSettings> {
       reduceMotion: prefs.getBool('${_keyPrefix}reduceMotion') ?? false,
       verifyIntegrity: prefs.getBool('${_keyPrefix}verifyIntegrity') ?? true,
       chunkSizeKb: prefs.getInt('${_keyPrefix}chunkSizeKb') ?? 256,
+      clipboardSync: prefs.getBool('${_keyPrefix}clipboardSync') ?? false,
+      hasSeenClipboardExplainer:
+          prefs.getBool('${_keyPrefix}hasSeenClipboardExplainer') ?? false,
+      autoSendPcClips:
+          prefs.getBool('${_keyPrefix}autoSendPcClips') ?? true,
+      writeReceivedClipsToSystem:
+          prefs.getBool('${_keyPrefix}writeReceivedClipsToSystem') ?? false,
+      clipHistoryRetentionDays:
+          prefs.getInt('${_keyPrefix}clipHistoryRetentionDays') ?? 7,
+      clipMaxItems: prefs.getInt('${_keyPrefix}clipMaxItems') ?? 200,
+      ignoreSensitiveClips:
+          prefs.getBool('${_keyPrefix}ignoreSensitiveClips') ?? true,
     );
   }
 
@@ -142,6 +187,20 @@ class SettingsNotifier extends Notifier<AppSettings> {
     await prefs.setBool(
         '${_keyPrefix}verifyIntegrity', updated.verifyIntegrity);
     await prefs.setInt('${_keyPrefix}chunkSizeKb', updated.chunkSizeKb);
+    await prefs.setBool(
+        '${_keyPrefix}clipboardSync', updated.clipboardSync);
+    await prefs.setBool('${_keyPrefix}hasSeenClipboardExplainer',
+        updated.hasSeenClipboardExplainer);
+    await prefs.setBool(
+        '${_keyPrefix}autoSendPcClips', updated.autoSendPcClips);
+    await prefs.setBool('${_keyPrefix}writeReceivedClipsToSystem',
+        updated.writeReceivedClipsToSystem);
+    await prefs.setInt('${_keyPrefix}clipHistoryRetentionDays',
+        updated.clipHistoryRetentionDays);
+    await prefs.setInt(
+        '${_keyPrefix}clipMaxItems', updated.clipMaxItems);
+    await prefs.setBool(
+        '${_keyPrefix}ignoreSensitiveClips', updated.ignoreSensitiveClips);
   }
 }
 

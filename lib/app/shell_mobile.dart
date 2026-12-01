@@ -27,6 +27,11 @@ const _navItems = [
     label: 'History',
   ),
   _NavItem(
+    icon: Icons.content_paste_rounded,
+    activeIcon: Icons.content_paste_rounded,
+    label: 'Clipboard',
+  ),
+  _NavItem(
     icon: Icons.devices_rounded,
     activeIcon: Icons.devices_rounded,
     label: 'Devices',

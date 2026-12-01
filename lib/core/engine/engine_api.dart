@@ -88,6 +88,20 @@ class RespondToTransferOfferCommand extends EngineCommand {
   });
 }
 
+class SendClipCommand extends EngineCommand {
+  final String text;
+  final String? targetDeviceId;
+  const SendClipCommand({
+    required this.text,
+    this.targetDeviceId,
+  });
+}
+
+class RetryClipCommand extends EngineCommand {
+  final String clipId;
+  const RetryClipCommand(this.clipId);
+}
+
 // -----------------------------------------------------------------------------
 // Events (Engine -> UI/Notifiers)
 // -----------------------------------------------------------------------------
@@ -105,6 +119,7 @@ class LogEvent extends EngineEvent {
 class PeerStateEvent extends EngineEvent {
   final bool isConnected;
   final String peerName;
+  final String peerPlatform;
   final String? host;
   final bool isPaired;
   final bool isAuthenticated;
@@ -112,6 +127,7 @@ class PeerStateEvent extends EngineEvent {
   const PeerStateEvent({
     required this.isConnected,
     this.peerName = '',
+    this.peerPlatform = '',
     this.host,
     this.isPaired = false,
     this.isAuthenticated = false,
@@ -219,5 +235,39 @@ class PairingCompletedEvent extends EngineEvent {
     required this.success,
     required this.peerName,
     this.error,
+  });
+}
+
+class ClipReceivedEvent extends EngineEvent {
+  final String id;
+  final String text;
+  final String preview;
+  final String contentHash;
+  final String sourceDeviceId;
+  final String? targetDeviceId;
+  final int createdAt;
+  final int sizeChars;
+
+  const ClipReceivedEvent({
+    required this.id,
+    required this.text,
+    required this.preview,
+    required this.contentHash,
+    required this.sourceDeviceId,
+    this.targetDeviceId,
+    required this.createdAt,
+    required this.sizeChars,
+  });
+}
+
+class ClipStatusUpdatedEvent extends EngineEvent {
+  final String id;
+  final String status;
+  final int? deliveredAt;
+
+  const ClipStatusUpdatedEvent({
+    required this.id,
+    required this.status,
+    this.deliveredAt,
   });
 }

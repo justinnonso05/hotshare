@@ -41,7 +41,26 @@ class Transfers extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [Devices, Transfers])
+class ClipItems extends Table {
+  TextColumn get id => text()();
+  TextColumn get textContent => text().named('text')();
+  TextColumn get preview => text()();
+  TextColumn get contentHash => text()();
+  TextColumn get sourceDeviceId => text()();
+  TextColumn get targetDeviceId => text().nullable()();
+  TextColumn get direction => text()(); // 'outgoing' or 'incoming'
+  TextColumn get status => text()(); // 'pending', 'sent', 'delivered', 'failed'
+  IntColumn get sizeChars => integer()();
+  BoolColumn get pinned => boolean().withDefault(const Constant(false))();
+  BoolColumn get sensitive => boolean().withDefault(const Constant(false))();
+  IntColumn get createdAt => integer()(); // epoch ms
+  IntColumn get deliveredAt => integer().nullable()(); // epoch ms
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [Devices, Transfers, ClipItems])
 class AppDatabase extends _$AppDatabase {
   static AppDatabase? _instance;
 
@@ -61,16 +80,23 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onCreate: (m) async {
           await m.createAll();
+          await customStatement('CREATE INDEX IF NOT EXISTS clip_items_created_at ON clip_items (created_at);');
+          await customStatement('CREATE INDEX IF NOT EXISTS clip_items_content_hash ON clip_items (content_hash);');
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) {
             await m.createTable(transfers);
+          }
+          if (from < 3) {
+            await m.createTable(clipItems);
+            await customStatement('CREATE INDEX IF NOT EXISTS clip_items_created_at ON clip_items (created_at);');
+            await customStatement('CREATE INDEX IF NOT EXISTS clip_items_content_hash ON clip_items (content_hash);');
           }
         },
       );
@@ -161,5 +187,100 @@ class AppDatabase extends _$AppDatabase {
 
   Future<int> clearAllTransfers() {
     return delete(transfers).go();
+  }
+
+  // Clip Queries
+  Stream<List<ClipItem>> watchClipHistory() {
+    return (select(clipItems)
+          ..orderBy([
+            (c) => OrderingTerm.desc(c.pinned),
+            (c) => OrderingTerm.desc(c.createdAt),
+          ]))
+        .watch();
+  }
+
+  Future<ClipItem?> findClipById(String id) {
+    return (select(clipItems)..where((tbl) => tbl.id.equals(id))).getSingleOrNull();
+  }
+
+  Future<ClipItem?> findRecentClipByHash(String hash, int minCreatedAt) {
+    return (select(clipItems)
+          ..where((tbl) => tbl.contentHash.equals(hash) & tbl.createdAt.isBiggerOrEqualValue(minCreatedAt))
+          ..orderBy([(c) => OrderingTerm.desc(c.createdAt)])
+          ..limit(1))
+        .getSingleOrNull();
+  }
+
+  Future<List<ClipItem>> getPendingClips({int limit = 20}) {
+    return (select(clipItems)
+          ..where((tbl) => tbl.status.equals('pending') & tbl.direction.equals('outgoing'))
+          ..orderBy([(c) => OrderingTerm.asc(c.createdAt)])
+          ..limit(limit))
+        .get();
+  }
+
+  Future<void> upsertClipItem(ClipItemsCompanion item) {
+    return into(clipItems).insertOnConflictUpdate(item);
+  }
+
+  Future<void> updateClipStatus(String id, String status, {int? deliveredAt}) {
+    return (update(clipItems)..where((tbl) => tbl.id.equals(id))).write(
+      ClipItemsCompanion(
+        status: Value(status),
+        deliveredAt: deliveredAt != null ? Value(deliveredAt) : const Value.absent(),
+      ),
+    );
+  }
+
+  Future<void> updateClipTimestamp(String id, int newCreatedAt) {
+    return (update(clipItems)..where((tbl) => tbl.id.equals(id))).write(
+      ClipItemsCompanion(
+        createdAt: Value(newCreatedAt),
+      ),
+    );
+  }
+
+  Future<void> togglePinClip(String id, bool pinned) {
+    return (update(clipItems)..where((tbl) => tbl.id.equals(id))).write(
+      ClipItemsCompanion(
+        pinned: Value(pinned),
+      ),
+    );
+  }
+
+  Future<int> deleteClip(String id) {
+    return (delete(clipItems)..where((tbl) => tbl.id.equals(id))).go();
+  }
+
+  Future<void> pruneClips({required int retentionDays, required int maxItems}) async {
+    // 1. Time-based retention pruning (unpinned only)
+    // retentionDays: -1 = forever, 0 = don't keep, > 0 = days
+    if (retentionDays == 0) {
+      // Don't keep unpinned clips
+      await (delete(clipItems)..where((tbl) => tbl.pinned.equals(false))).go();
+    } else if (retentionDays > 0) {
+      final cutoff = DateTime.now().subtract(Duration(days: retentionDays)).millisecondsSinceEpoch;
+      await (delete(clipItems)
+            ..where((tbl) => tbl.pinned.equals(false) & tbl.createdAt.isSmallerThanValue(cutoff)))
+          .go();
+    }
+
+    // 2. Count-based pruning (unpinned only)
+    if (maxItems > 0) {
+      final unpinnedClips = await (select(clipItems)
+            ..where((tbl) => tbl.pinned.equals(false))
+            ..orderBy([(c) => OrderingTerm.desc(c.createdAt)]))
+          .get();
+
+      if (unpinnedClips.length > maxItems) {
+        final toDelete = unpinnedClips.sublist(maxItems);
+        final idsToDelete = toDelete.map((c) => c.id).toList();
+        await (delete(clipItems)..where((tbl) => tbl.id.isIn(idsToDelete))).go();
+      }
+    }
+  }
+
+  Future<int> clearAllClips() {
+    return delete(clipItems).go();
   }
 }

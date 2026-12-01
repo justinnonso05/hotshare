@@ -9,6 +9,7 @@ import '../../../core/platform/share_target_service.dart';
 import '../../../data/settings/app_settings.dart';
 import '../../../state/engine_provider.dart';
 import '../../../ui/design_system/design_system.dart';
+import '../clipboard/widgets/clipboard_modals.dart';
 
 /// Settings screen for configuring device name, storage routing, and app behavior.
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -274,6 +275,147 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
             const SizedBox(height: 24),
 
+            // ── Clipboard Sync ───────────────────────────────────────────────
+            _SectionHeader(title: 'Clipboard Sync'),
+            GlassSurface(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Column(
+                children: [
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: Text('Enable Clipboard Sync', style: HsText.title.copyWith(fontSize: 14)),
+                    subtitle: Text('Seamlessly share copied text across paired devices', style: HsText.caption),
+                    value: settings.clipboardSync,
+                    onChanged: (val) async {
+                      if (val && !settings.hasSeenClipboardExplainer) {
+                        _showClipboardExplainer(context);
+                      } else {
+                        ref.read(settingsProvider.notifier).update((s) => s.copyWith(clipboardSync: val));
+                      }
+                    },
+                  ),
+                  if (settings.clipboardSync) ...[
+                    if (Platform.isWindows) ...[
+                      const Divider(height: 1, color: HsColors.glassStroke),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text('Auto-Send PC Copies', style: HsText.title.copyWith(fontSize: 14)),
+                        subtitle: Text('Automatically send text copied on this PC', style: HsText.caption),
+                        value: settings.autoSendPcClips,
+                        onChanged: (val) {
+                          ref.read(settingsProvider.notifier).update((s) => s.copyWith(autoSendPcClips: val));
+                        },
+                      ),
+                    ],
+                    const Divider(height: 1, color: HsColors.glassStroke),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('Write Received to Clipboard', style: HsText.title.copyWith(fontSize: 14)),
+                      subtitle: Text("Automatically set this device's clipboard on receive", style: HsText.caption),
+                      value: settings.writeReceivedClipsToSystem,
+                      onChanged: (val) {
+                        ref.read(settingsProvider.notifier).update((s) => s.copyWith(writeReceivedClipsToSystem: val));
+                      },
+                    ),
+                    const Divider(height: 1, color: HsColors.glassStroke),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text('Ignore Sensitive Content', style: HsText.title.copyWith(fontSize: 14)),
+                      subtitle: Text('Skip passwords, TOTP tokens, and sensitive items', style: HsText.caption),
+                      value: settings.ignoreSensitiveClips,
+                      onChanged: (val) {
+                        ref.read(settingsProvider.notifier).update((s) => s.copyWith(ignoreSensitiveClips: val));
+                      },
+                    ),
+                    const Divider(height: 1, color: HsColors.glassStroke),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Keep History', style: HsText.title.copyWith(fontSize: 14)),
+                              Text('Retention period for unpinned clips', style: HsText.caption),
+                            ],
+                          ),
+                          DropdownButton<int>(
+                            value: settings.clipHistoryRetentionDays,
+                            dropdownColor: HsColors.bgRaised,
+                            underline: const SizedBox.shrink(),
+                            items: const [
+                              DropdownMenuItem(value: 1, child: Text('1 day')),
+                              DropdownMenuItem(value: 7, child: Text('7 days')),
+                              DropdownMenuItem(value: 30, child: Text('30 days')),
+                              DropdownMenuItem(value: -1, child: Text('Forever')),
+                              DropdownMenuItem(value: 0, child: Text("Don't keep")),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                ref.read(settingsProvider.notifier).update((s) => s.copyWith(clipHistoryRetentionDays: val));
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1, color: HsColors.glassStroke),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('Max History Items', style: HsText.title.copyWith(fontSize: 14)),
+                              Text('Maximum unpinned clips to store', style: HsText.caption),
+                            ],
+                          ),
+                          DropdownButton<int>(
+                            value: settings.clipMaxItems,
+                            dropdownColor: HsColors.bgRaised,
+                            underline: const SizedBox.shrink(),
+                            items: const [
+                              DropdownMenuItem(value: 50, child: Text('50 items')),
+                              DropdownMenuItem(value: 100, child: Text('100 items')),
+                              DropdownMenuItem(value: 200, child: Text('200 items')),
+                              DropdownMenuItem(value: 500, child: Text('500 items')),
+                            ],
+                            onChanged: (val) {
+                              if (val != null) {
+                                ref.read(settingsProvider.notifier).update((s) => s.copyWith(clipMaxItems: val));
+                              }
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Divider(height: 1, color: HsColors.glassStroke),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text('Clear Clipboard History', style: HsText.title.copyWith(fontSize: 14)),
+                          GlassButton(
+                            label: 'Clear',
+                            height: 34,
+                            fontSize: 12,
+                            variant: GlassButtonVariant.danger,
+                            onPressed: () => _showClearClipsConfirmDialog(context),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 24),
+
             // ── Maintenance ──────────────────────────────────────────────────
             _SectionHeader(title: 'Maintenance'),
             GlassSurface(
@@ -386,6 +528,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           ),
         );
+      },
+    );
+  }
+
+  void _showClipboardExplainer(BuildContext context) {
+    ClipboardExplainerModal.show(
+      context,
+      onConfirm: () {
+        ref.read(settingsProvider.notifier).update((s) => s.copyWith(
+              clipboardSync: true,
+              hasSeenClipboardExplainer: true,
+            ));
+      },
+    );
+  }
+
+  void _showClearClipsConfirmDialog(BuildContext context) {
+    ClearClipboardHistoryModal.show(
+      context,
+      onConfirm: () async {
+        final db = ref.read(databaseProvider);
+        final count = await db.clearAllClips();
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Cleared $count clipboard items')),
+          );
+        }
       },
     );
   }

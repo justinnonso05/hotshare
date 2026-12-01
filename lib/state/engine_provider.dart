@@ -23,6 +23,12 @@ final transferHistoryStreamProvider = StreamProvider<List<Transfer>>((ref) {
   return db.watchTransferHistory();
 });
 
+/// Stream of persistent clipboard history from the database.
+final clipHistoryStreamProvider = StreamProvider<List<ClipItem>>((ref) {
+  final db = ref.watch(databaseProvider);
+  return db.watchClipHistory();
+});
+
 /// Provider for the singleton HotShareEngine instance.
 final engineProvider = Provider<HotShareEngine>((ref) {
   final db = ref.watch(databaseProvider);
@@ -41,12 +47,14 @@ final engineEventsStreamProvider = StreamProvider<EngineEvent>((ref) {
 class PeerConnectionState {
   final bool isConnected;
   final String peerName;
+  final String peerPlatform;
   final bool isPaired;
   final bool isAuthenticated;
 
   const PeerConnectionState({
     this.isConnected = false,
     this.peerName = '',
+    this.peerPlatform = '',
     this.isPaired = false,
     this.isAuthenticated = false,
   });
@@ -54,12 +62,14 @@ class PeerConnectionState {
   PeerConnectionState copyWith({
     bool? isConnected,
     String? peerName,
+    String? peerPlatform,
     bool? isPaired,
     bool? isAuthenticated,
   }) {
     return PeerConnectionState(
       isConnected: isConnected ?? this.isConnected,
       peerName: peerName ?? this.peerName,
+      peerPlatform: peerPlatform ?? this.peerPlatform,
       isPaired: isPaired ?? this.isPaired,
       isAuthenticated: isAuthenticated ?? this.isAuthenticated,
     );
@@ -76,6 +86,7 @@ class PeerConnectionNotifier extends Notifier<PeerConnectionState> {
         state = PeerConnectionState(
           isConnected: event.isConnected,
           peerName: event.peerName,
+          peerPlatform: event.peerPlatform,
           isPaired: event.isPaired,
           isAuthenticated: event.isAuthenticated,
         );

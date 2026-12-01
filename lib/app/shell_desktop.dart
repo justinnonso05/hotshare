@@ -32,6 +32,7 @@ class RailItem {
 const desktopRailItems = [
   RailItem(icon: Icons.wifi_tethering_rounded, label: 'Nearby'),
   RailItem(icon: Icons.history_rounded, label: 'History'),
+  RailItem(icon: Icons.content_paste_rounded, label: 'Clipboard'),
   RailItem(icon: Icons.devices_rounded, label: 'Devices'),
   RailItem(icon: Icons.settings_rounded, label: 'Settings'),
 ];
