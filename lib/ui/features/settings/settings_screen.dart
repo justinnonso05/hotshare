@@ -478,8 +478,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         return Dialog(
           backgroundColor: Colors.transparent,
           insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-          child: GlassSurface(
-            padding: const EdgeInsets.all(22),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 540),
+            child: GlassSurface(
+              padding: const EdgeInsets.all(22),
             borderRadius: BorderRadius.circular(24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -525,6 +527,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                   ],
                 ),
               ],
+            ),
             ),
           ),
         );

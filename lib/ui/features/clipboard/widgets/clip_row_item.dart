@@ -125,10 +125,19 @@ class _ClipRowItemState extends ConsumerState<ClipRowItem> {
       backgroundColor: HsColors.bgRaised,
       builder: (ctx) => SafeArea(
         child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.only(top: 10, bottom: 12),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 8),
+                decoration: BoxDecoration(
+                  color: HsColors.glassStroke,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
               ListTile(
                 leading: const Icon(Icons.copy_rounded, color: HsColors.accentPrimary),
                 title: const Text('Copy to Clipboard', style: TextStyle(color: HsColors.textPrimary)),
@@ -258,13 +267,43 @@ class _ClipRowItemState extends ConsumerState<ClipRowItem> {
           child: Icon(Icons.done_all_rounded, size: 15, color: HsColors.success),
         );
       case 'failed':
+        final conn = ref.watch(peerConnectionProvider);
+        final failLabel = !conn.isConnected
+            ? 'Offline'
+            : (!conn.isPaired ? 'Not paired' : 'Failed • Retry');
         return InkWell(
           onTap: () {
+            if (!conn.isPaired) {
+              ScaffoldMessenger.of(context).hideCurrentSnackBar();
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Pair your devices first to sync clipboard items.'),
+                  duration: Duration(seconds: 3),
+                ),
+              );
+              return;
+            }
             ref.read(engineProvider).send(RetryClipCommand(widget.clip.id));
           },
-          child: const Tooltip(
-            message: 'Failed. Tap to retry',
-            child: Icon(Icons.refresh_rounded, size: 15, color: HsColors.danger),
+          child: Tooltip(
+            message: !conn.isPaired
+                ? 'Failed to send: Devices are not paired'
+                : 'Failed to send. Tap to retry',
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline_rounded, size: 14, color: HsColors.danger),
+                const SizedBox(width: 4),
+                Text(
+                  failLabel,
+                  style: HsText.caption.copyWith(
+                    color: HsColors.danger,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       case 'received':

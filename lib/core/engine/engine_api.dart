@@ -59,6 +59,17 @@ class SubmitPairingCodeCommand extends EngineCommand {
   const SubmitPairingCodeCommand(this.code);
 }
 
+class ConnectAndPairFromQrCommand extends EngineCommand {
+  final String host;
+  final int port;
+  final String code;
+  const ConnectAndPairFromQrCommand({
+    required this.host,
+    required this.port,
+    required this.code,
+  });
+}
+
 class ConfirmPairingCommand extends EngineCommand {
   final bool isConfirmed;
   const ConfirmPairingCommand(this.isConfirmed);

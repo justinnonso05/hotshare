@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../../../core/engine/engine_api.dart';
 import '../../../state/engine_provider.dart';
 import '../../../ui/design_system/design_system.dart';
+import 'qr_scanner_modal.dart';
 
 /// Opens the pairing bottom sheet displaying the 6-digit PIN with a ticking
 /// countdown that auto-refreshes every 60 seconds.
@@ -78,26 +81,29 @@ class _PairingSheetModalState extends ConsumerState<_PairingSheetModal> {
   Widget build(BuildContext context) {
     final pairing = ref.watch(pairingUiStateProvider);
 
-    // Auto-dismiss the 6-digit PIN sheet when SAS verification begins or pairing completes
+    // Auto-dismiss the 6-digit PIN sheet when pairing completes
     ref.listen<PairingUiState>(pairingUiStateProvider, (prev, next) {
-      if (next.sasWords != null || next.isWindowOpen == false) {
+      if (next.isWindowOpen == false && (next.statusMessage?.startsWith('Successfully paired') ?? false)) {
         _safePop();
       }
     });
 
     ref.listen<PeerConnectionState>(peerConnectionProvider, (prev, next) {
-      if (next.isPaired) {
+      if (next.isPaired || next.isAuthenticated) {
         _safePop();
       }
     });
 
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-        left: 16,
-        right: 16,
-      ),
-      child: GlassSurface(
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 540),
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(context).viewInsets.bottom + 24,
+            left: 16,
+            right: 16,
+          ),
+          child: GlassSurface(
         padding: const EdgeInsets.all(24),
         borderRadius: BorderRadius.circular(32),
         child: Column(
@@ -114,13 +120,37 @@ class _PairingSheetModalState extends ConsumerState<_PairingSheetModal> {
             ),
             const SizedBox(height: 16),
             Text('Pair New Device', style: HsText.headline),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Text(
-              'Enter this 6-digit PIN on your other device:',
-              style: HsText.body.copyWith(color: HsColors.textSecondary),
+              'Scan this QR code or enter the 6-digit PIN on your other device:',
+              style: HsText.caption.copyWith(color: HsColors.textSecondary),
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
+
+            if (pairing.qrPayload != null && pairing.qrPayload!.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: HsColors.glowHot.withAlpha(30),
+                      blurRadius: 18,
+                      spreadRadius: 1,
+                    ),
+                  ],
+                ),
+                child: QrImageView(
+                  data: pairing.qrPayload!,
+                  version: QrVersions.auto,
+                  size: 168,
+                  backgroundColor: Colors.white,
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
 
             // Hero 6-digit PIN Display
             Container(
@@ -206,6 +236,8 @@ class _PairingSheetModalState extends ConsumerState<_PairingSheetModal> {
           ],
         ),
       ),
+        ),
+      ),
     );
   }
 }
@@ -228,6 +260,8 @@ class _EnterPinDialog extends ConsumerStatefulWidget {
 class _EnterPinDialogState extends ConsumerState<_EnterPinDialog> {
   final _controller = TextEditingController();
   bool _hasPopped = false;
+  bool _submitting = false;
+  String? _errorText;
 
   void _safePop() {
     if (!_hasPopped && mounted && Navigator.of(context).canPop()) {
@@ -245,22 +279,34 @@ class _EnterPinDialogState extends ConsumerState<_EnterPinDialog> {
   void _submit() {
     final code = _controller.text.trim();
     if (code.length == 6) {
+      setState(() {
+        _submitting = true;
+        _errorText = null;
+      });
       ref.read(engineProvider).send(SubmitPairingCodeCommand(code));
-      _safePop();
+    } else {
+      setState(() => _errorText = 'Please enter all 6 digits');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    // Auto-dismiss if SAS starts or pairing completes
+    // Auto-dismiss as soon as pairing completes
     ref.listen<PairingUiState>(pairingUiStateProvider, (prev, next) {
-      if (next.sasWords != null) {
+      if (next.statusMessage != null && next.statusMessage!.startsWith('Successfully paired')) {
         _safePop();
+      } else if (next.statusMessage != null && next.statusMessage!.startsWith('Pairing failed')) {
+        if (mounted) {
+          setState(() {
+            _submitting = false;
+            _errorText = next.statusMessage;
+          });
+        }
       }
     });
 
     ref.listen<PeerConnectionState>(peerConnectionProvider, (prev, next) {
-      if (next.isPaired) {
+      if (next.isPaired || next.isAuthenticated) {
         _safePop();
       }
     });
@@ -268,51 +314,62 @@ class _EnterPinDialogState extends ConsumerState<_EnterPinDialog> {
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-      child: GlassSurface(
-        padding: const EdgeInsets.all(22),
-        borderRadius: BorderRadius.circular(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Enter Pairing PIN', style: HsText.headline),
-            const SizedBox(height: 12),
-            Text(
-              'Enter the 6-digit PIN displayed on your second device:',
-              style: HsText.body.copyWith(color: HsColors.textSecondary),
-            ),
-            const SizedBox(height: 18),
-            GlassTextField(
-              controller: _controller,
-              keyboardType: TextInputType.number,
-              hint: '000000',
-              prefixIcon: Icons.pin_rounded,
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: GlassButton(
-                    label: 'Cancel',
-                    variant: GlassButtonVariant.secondary,
-                    height: 42,
-                    fontSize: 14,
-                    onPressed: () => Navigator.pop(context),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: GlassButton(
-                    label: 'Connect',
-                    variant: GlassButtonVariant.primary,
-                    height: 42,
-                    fontSize: 14,
-                    onPressed: _submit,
-                  ),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 540),
+        child: GlassSurface(
+          padding: const EdgeInsets.all(22),
+          borderRadius: BorderRadius.circular(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Enter Pairing PIN', style: HsText.headline),
+              const SizedBox(height: 12),
+              Text(
+                'Enter the 6-digit PIN displayed on your second device:',
+                style: HsText.body.copyWith(color: HsColors.textSecondary),
+              ),
+              const SizedBox(height: 18),
+              GlassTextField(
+                controller: _controller,
+                keyboardType: TextInputType.number,
+                hint: '000000',
+                prefixIcon: Icons.pin_rounded,
+              ),
+              if (_errorText != null) ...[
+                const SizedBox(height: 10),
+                Text(
+                  _errorText!,
+                  style: HsText.caption.copyWith(color: HsColors.danger),
                 ),
               ],
-            ),
-          ],
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: GlassButton(
+                      label: 'Cancel',
+                      variant: GlassButtonVariant.secondary,
+                      height: 42,
+                      fontSize: 14,
+                      onPressed: () => Navigator.pop(context),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: GlassButton(
+                      label: _submitting ? 'Connecting...' : 'Connect',
+                      variant: GlassButtonVariant.primary,
+                      isLoading: _submitting,
+                      height: 42,
+                      fontSize: 14,
+                      onPressed: _submitting ? null : _submit,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -465,7 +522,9 @@ void showPairingRequiredPrompt(
       return Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        child: GlassSurface(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 540),
+          child: GlassSurface(
           padding: const EdgeInsets.all(22),
           borderRadius: BorderRadius.circular(24),
           child: Column(
@@ -521,10 +580,26 @@ void showPairingRequiredPrompt(
                       },
                     ),
                   ),
+                  if (Platform.isAndroid) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: GlassButton(
+                        label: 'Scan QR',
+                        variant: GlassButtonVariant.primary,
+                        height: 42,
+                        fontSize: 13,
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          showQrScannerModal(context, ref);
+                        },
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ],
           ),
+        ),
         ),
       );
     },
@@ -544,7 +619,9 @@ void showIncomingTransferOfferDialog(
       return Dialog(
         backgroundColor: Colors.transparent,
         insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-        child: GlassSurface(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 540),
+          child: GlassSurface(
           padding: const EdgeInsets.all(22),
           borderRadius: BorderRadius.circular(24),
           child: Column(
@@ -639,6 +716,7 @@ void showIncomingTransferOfferDialog(
               ),
             ],
           ),
+        ),
         ),
       );
     },

@@ -18,6 +18,7 @@ import '../../../state/engine_provider.dart';
 import '../../../state/transfer_queue_provider.dart';
 import '../../../ui/design_system/design_system.dart';
 import '../devices/pairing_dialogs.dart';
+import '../devices/qr_scanner_modal.dart';
 import 'connection_guide_modal.dart';
 import 'radar_stage.dart';
 import 'widgets/transfer_queue_card.dart';
@@ -187,18 +188,6 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
       }
     });
 
-    // Listen for SAS verification events so security prompts pop up smoothly on this screen
-    ref.listen<PairingUiState>(pairingUiStateProvider, (prev, next) {
-      if (next.sasWords != null && prev?.sasWords != next.sasWords) {
-        showSasVerificationDialog(
-          context,
-          ref,
-          next.sasWords!,
-          next.peerName ?? 'Device',
-        );
-      }
-    });
-
     final settings = ref.watch(settingsProvider);
     final conn = ref.watch(peerConnectionProvider);
     final active = ref.watch(activeTransferProvider);
@@ -329,6 +318,19 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
                               onPressed: () => showEnterPinDialog(context, ref),
                             ),
                           ),
+                          if (Platform.isAndroid) ...[
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: GlassButton(
+                                label: 'Scan QR',
+                                icon: Icons.qr_code_scanner_rounded,
+                                height: 42,
+                                fontSize: 13,
+                                variant: GlassButtonVariant.primary,
+                                onPressed: () => showQrScannerModal(context, ref),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ],
@@ -395,6 +397,36 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
                   ),
                 ),
               ),
+              if (Platform.isAndroid) ...[
+                const SizedBox(height: 10),
+                Center(
+                  child: GestureDetector(
+                    onTap: () => showQrScannerModal(context, ref),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: HsColors.glowMid.withAlpha(24),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: HsColors.glowMid.withAlpha(90)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.qr_code_scanner_rounded, size: 16, color: HsColors.glowHot),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Connect & Pair via QR Code',
+                            style: HsText.caption.copyWith(
+                              color: HsColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
 
             const SizedBox(height: 24),
@@ -504,30 +536,90 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
       return;
     }
 
+    Future<void> pickFiles() async {
+      final result = await FilePicker.pickFiles();
+      if (result.isEmpty) return;
+      final paths =
+          result.where((f) => f.path != null).map((f) => f.path!).toList();
+      if (paths.isEmpty) return;
+      await ref.read(transferQueueProvider.notifier).enqueueOutgoingFiles(paths);
+      ref.read(engineProvider).send(SendFilesCommand(paths));
+    }
+
+    Future<void> pickFolder() async {
+      final folderPath = await FilePicker.getDirectoryPath();
+      if (folderPath == null || folderPath.isEmpty) return;
+      await ref
+          .read(transferQueueProvider.notifier)
+          .enqueueOutgoingFiles([folderPath]);
+      ref.read(engineProvider).send(SendFilesCommand([folderPath]));
+    }
+
+    if (Platform.isWindows) {
+      showModalBottomSheet(
+        context: context,
+        backgroundColor: Colors.transparent,
+        isScrollControlled: true,
+        builder: (ctx) => _SendOptionsSheet(
+          onPickFiles: () {
+            Navigator.pop(ctx);
+            pickFiles();
+          },
+          onPickFolder: () {
+            Navigator.pop(ctx);
+            pickFolder();
+          },
+        ),
+      );
+      return;
+    }
+
+    // Android: clean solid raised bottom sheet matching Clipboard long-press sheet
     showModalBottomSheet(
       context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      builder: (ctx) => _SendOptionsSheet(
-        onPickFiles: () async {
-          Navigator.pop(ctx);
-          final result = await FilePicker.pickFiles();
-          if (result.isEmpty) return;
-          final paths =
-              result.where((f) => f.path != null).map((f) => f.path!).toList();
-          if (paths.isEmpty) return;
-          await ref.read(transferQueueProvider.notifier).enqueueOutgoingFiles(paths);
-          ref.read(engineProvider).send(SendFilesCommand(paths));
-        },
-        onPickFolder: () async {
-          Navigator.pop(ctx);
-          final folderPath = await FilePicker.getDirectoryPath();
-          if (folderPath == null || folderPath.isEmpty) return;
-          await ref
-              .read(transferQueueProvider.notifier)
-              .enqueueOutgoingFiles([folderPath]);
-          ref.read(engineProvider).send(SendFilesCommand([folderPath]));
-        },
+      backgroundColor: HsColors.bgRaised,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: HsColors.glassStroke,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.file_present_rounded, color: HsColors.accentPrimary),
+                title: const Text('Send Files', style: TextStyle(color: HsColors.textPrimary)),
+                subtitle: Text(
+                  'Pick one or multiple files to transfer',
+                  style: HsText.caption.copyWith(color: HsColors.textSecondary),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  pickFiles();
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.folder_rounded, color: HsColors.accentWarm),
+                title: const Text('Send Folder', style: TextStyle(color: HsColors.textPrimary)),
+                subtitle: Text(
+                  'Preserves the entire folder and its subdirectories',
+                  style: HsText.caption.copyWith(color: HsColors.textSecondary),
+                ),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  pickFolder();
+                },
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

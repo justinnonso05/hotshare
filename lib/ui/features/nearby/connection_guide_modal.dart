@@ -19,8 +19,10 @@ class ConnectionGuideModal extends StatelessWidget {
     return Dialog(
       backgroundColor: Colors.transparent,
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      child: GlassSurface(
-        padding: const EdgeInsets.all(20),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 540),
+        child: GlassSurface(
+          padding: const EdgeInsets.all(20),
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -106,6 +108,7 @@ class ConnectionGuideModal extends StatelessWidget {
               ),
             ],
           ),
+        ),
         ),
       ),
     );

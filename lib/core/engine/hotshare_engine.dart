@@ -87,6 +87,7 @@ class HotShareEngine {
   String? _pairingCode;
   DateTime? _pairingExpiry;
   int _pairingAttempts = 0;
+  String? _pendingQrCode;
 
   // Pending peer details during pairing
   String? _pendingPeerId;
@@ -151,6 +152,8 @@ class HotShareEngine {
       _openPairingWindow();
     } else if (cmd is SubmitPairingCodeCommand) {
       _submitPairingCode(cmd.code);
+    } else if (cmd is ConnectAndPairFromQrCommand) {
+      _connectAndPairFromQr(cmd);
     } else if (cmd is ConfirmPairingCommand) {
       _confirmPairing(cmd.isConfirmed);
     } else if (cmd is RevokeDeviceCommand) {
@@ -501,6 +504,13 @@ class HotShareEngine {
       await _db.revokeDevice(peerId);
       _log('Peer has not paired or has forgotten this device. Resetting pairing.');
       _isAuthenticated = false;
+      if (_pendingQrCode != null) {
+        final code = _pendingQrCode!;
+        _pendingQrCode = null;
+        _log('Auto-submitting scanned QR pairing code...');
+        _submitPairingCode(code);
+        return;
+      }
       _eventController.add(PeerStateEvent(
         isConnected: true,
         peerName: peerName,
@@ -573,6 +583,13 @@ class HotShareEngine {
     }
 
     _log('Peer is not paired. Enter pairing code to connect.');
+    if (_pendingQrCode != null) {
+      final code = _pendingQrCode!;
+      _pendingQrCode = null;
+      _log('Auto-submitting scanned QR pairing code...');
+      _submitPairingCode(code);
+      return;
+    }
     _eventController.add(PeerStateEvent(
       isConnected: true,
       peerName: peerName,
@@ -617,14 +634,55 @@ class HotShareEngine {
   // One-Time Pairing Logic
   // ---------------------------------------------------------------------------
 
-  void _openPairingWindow() {
+  Future<void> _connectAndPairFromQr(ConnectAndPairFromQrCommand cmd) async {
+    if (_socket != null && _socket!.readyState == WebSocket.open && _nonceS != null) {
+      _submitPairingCode(cmd.code);
+      return;
+    }
+
+    _pendingQrCode = cmd.code;
+    if (cmd.host.isNotEmpty) {
+      _targetHost = cmd.host;
+      _targetPort = cmd.port;
+      await _connect(cmd.host, cmd.port);
+    } else {
+      _pendingQrCode = null;
+      _eventController.add(const PairingCompletedEvent(
+        success: false,
+        peerName: '',
+        error: 'No peer IP in QR code and not currently connected.',
+      ));
+    }
+  }
+
+  Future<void> _openPairingWindow() async {
     _pairingCode = PairingSecurity.generatePairingCode();
     _pairingExpiry = DateTime.now().add(const Duration(seconds: 60));
     _pairingAttempts = 0;
 
+    String? primaryIp;
+    try {
+      final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4);
+      for (final iface in interfaces) {
+        for (final addr in iface.addresses) {
+          if (!addr.isLoopback && !addr.address.startsWith('169.254.')) {
+            primaryIp ??= addr.address;
+            if (addr.address.startsWith('192.168.') || addr.address.startsWith('10.')) {
+              primaryIp = addr.address;
+              break;
+            }
+          }
+        }
+        if (primaryIp != null && (primaryIp.startsWith('192.168.') || primaryIp.startsWith('10.'))) {
+          break;
+        }
+      }
+    } catch (_) {}
+
     final secret = PairingSecurity.generatePairSecret();
+    final ipParam = primaryIp != null ? '&ip=$primaryIp&port=$kPort' : '';
     final qrPayload =
-        'hotshare://pair?v=2&id=${_identity?.deviceId}&code=$_pairingCode&s=$secret';
+        'hotshare://pair?v=2&id=${_identity?.deviceId}&code=$_pairingCode&s=$secret$ipParam';
 
     _log('Pairing window open (60s). Code: $_pairingCode');
     _eventController.add(PairingWindowOpenedEvent(
@@ -717,12 +775,8 @@ class HotShareEngine {
         'platform': Platform.operatingSystem,
       }));
 
-      _log('Verification phrase derived: ${sas.join(' - ')}');
-      _eventController.add(PairingVerificationRequiredEvent(
-        sasWords: sas,
-        peerName: peerName,
-        peerId: _pendingPeerId!,
-      ));
+      _log('Pairing proof verified (${sas.join(' - ')}). Auto-finalizing pairing.');
+      await _confirmPairing(true);
     } else {
       _pairingAttempts++;
       _log('Pairing proof mismatch (attempt $_pairingAttempts/3)');
@@ -730,7 +784,7 @@ class HotShareEngine {
     }
   }
 
-  void _onPairVerify(Map<String, dynamic> m) {
+  Future<void> _onPairVerify(Map<String, dynamic> m) async {
     final peerPubKey = List<int>.from(m['pubKey'] as List);
     final peerName = m['name'] as String;
     final peerPlatform = m['platform'] as String;
@@ -741,12 +795,8 @@ class HotShareEngine {
     _pendingPeerPlatform = peerPlatform;
     _pendingPeerId = _base32(crypto.sha256.convert(peerPubKey).bytes.sublist(0, 16));
 
-    _log('Verification phrase received: ${sas.join(' - ')}');
-    _eventController.add(PairingVerificationRequiredEvent(
-      sasWords: sas,
-      peerName: peerName,
-      peerId: _pendingPeerId!,
-    ));
+    _log('Pairing verified (${sas.join(' - ')}). Auto-finalizing pairing.');
+    await _confirmPairing(true);
   }
 
   Future<void> _confirmPairing(bool isConfirmed) async {
@@ -774,16 +824,19 @@ class HotShareEngine {
   }
 
   Future<void> _finalizePairing() async {
-    if (_pendingPeerPubKey == null || _pendingPeerId == null) return;
+    final peerPubKey = _pendingPeerPubKey;
+    final peerId = _pendingPeerId;
+    if (peerPubKey == null || peerId == null) return;
 
-    final peerId = _pendingPeerId!;
+    // Clear immediately so concurrent confirm packets don't double-finalize
+    _pendingPeerPubKey = null;
     final peerName = _pendingPeerName ?? 'Paired Device';
 
     await _db.upsertDevice(DevicesCompanion(
       id: drift.Value(peerId),
       name: drift.Value(peerName),
       platform: drift.Value(_pendingPeerPlatform ?? 'unknown'),
-      publicKey: drift.Value(Uint8List.fromList(_pendingPeerPubKey!)),
+      publicKey: drift.Value(Uint8List.fromList(peerPubKey)),
       pairedAt: drift.Value(DateTime.now()),
       autoAccept: const drift.Value(true),
       revoked: const drift.Value(false),
@@ -794,7 +847,6 @@ class HotShareEngine {
     _authenticatedPeerName = peerName;
     _pairingCode = null;
     _pairingExpiry = null;
-    _pendingPeerPubKey = null;
 
     _log('Pairing successful with $peerName!');
     _sendPendingClips();
@@ -857,9 +909,17 @@ class HotShareEngine {
           case 'pair_request':
             await _onPairRequest(m);
           case 'pair_verify':
-            _onPairVerify(m);
+            await _onPairVerify(m);
           case 'pair_confirm':
             await _onPairConfirm(m);
+          case 'pair_reject':
+            final reason = m['reason']?.toString() ?? 'invalid_code';
+            _log('Pairing rejected by peer: $reason');
+            _eventController.add(PairingCompletedEvent(
+              success: false,
+              peerName: '',
+              error: reason == 'invalid_code' ? 'Invalid pairing PIN' : reason,
+            ));
           case 'ping':
             _socket?.add(jsonEncode({'t': 'pong', 'ts': m['ts']}));
           case 'pong':
@@ -1665,7 +1725,7 @@ class HotShareEngine {
     final targetId = targetDeviceId ?? _authenticatedPeerId;
 
     final isReadyToSend = _isAuthenticated && _socket != null;
-    final initialStatus = isReadyToSend ? 'pending' : 'pending';
+    final initialStatus = isReadyToSend ? 'pending' : 'failed';
 
     await _db.upsertClipItem(ClipItemsCompanion.insert(
       id: id,
@@ -1682,6 +1742,9 @@ class HotShareEngine {
 
     if (isReadyToSend) {
       _dispatchClip(id: id, text: text, hash: hash, createdAt: now);
+    } else {
+      _log('Clip saved locally as failed (devices not paired/connected)');
+      _eventController.add(ClipStatusUpdatedEvent(id: id, status: 'failed'));
     }
   }
 
@@ -1720,16 +1783,21 @@ class HotShareEngine {
     final clip = await _db.findClipById(clipId);
     if (clip == null) return;
 
-    if (_isAuthenticated && _socket != null) {
-      await _db.updateClipStatus(clipId, 'pending');
-      _eventController.add(ClipStatusUpdatedEvent(id: clipId, status: 'pending'));
-      _dispatchClip(
-        id: clip.id,
-        text: clip.textContent,
-        hash: clip.contentHash,
-        createdAt: clip.createdAt,
-      );
+    if (!_isAuthenticated || _socket == null) {
+      await _db.updateClipStatus(clipId, 'failed');
+      _eventController.add(ClipStatusUpdatedEvent(id: clipId, status: 'failed'));
+      _log('Cannot retry clip $clipId: devices are not paired');
+      return;
     }
+
+    await _db.updateClipStatus(clipId, 'pending');
+    _eventController.add(ClipStatusUpdatedEvent(id: clipId, status: 'pending'));
+    _dispatchClip(
+      id: clip.id,
+      text: clip.textContent,
+      hash: clip.contentHash,
+      createdAt: clip.createdAt,
+    );
   }
 
   Future<void> _sendPendingClips() async {
@@ -1751,7 +1819,10 @@ class HotShareEngine {
 
   Future<void> _onClip(Map<String, dynamic> m) async {
     final ws = _socket;
-    if (ws == null) return;
+    if (ws == null || !_isAuthenticated) {
+      _log('Ignored incoming clip: device is not paired/authenticated');
+      return;
+    }
 
     final id = m['id'] as String;
     final text = (m['text'] as String?) ?? '';

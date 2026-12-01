@@ -105,11 +105,14 @@ class _ViewAllClipModalState extends ConsumerState<ViewAllClipModal> {
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: isDesktop ? 680 : double.infinity,
+          maxWidth: isDesktop ? 540 : double.infinity,
           maxHeight: MediaQuery.of(context).size.height * 0.85,
         ),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+          padding: EdgeInsets.symmetric(
+            horizontal: isDesktop ? 20 : 10,
+            vertical: 20,
+          ),
           child: GlassSurface(
             borderRadius: BorderRadius.circular(HsColors.radiusCard),
             border: Border.all(color: HsColors.glassStroke, width: 1),
@@ -195,8 +198,11 @@ class _ViewAllClipModalState extends ConsumerState<ViewAllClipModal> {
                   // ── Scrollable Text Body ────────────────────────────────
                   Flexible(
                     child: Container(
-                      padding: const EdgeInsets.all(16),
-                      margin: const EdgeInsets.all(16),
+                      padding: EdgeInsets.all(isDesktop ? 16 : 12),
+                      margin: EdgeInsets.symmetric(
+                        horizontal: isDesktop ? 16 : 10,
+                        vertical: isDesktop ? 16 : 12,
+                      ),
                       decoration: BoxDecoration(
                         color: HsColors.bgBase.withAlpha(180),
                         borderRadius: BorderRadius.circular(HsColors.radiusSmall),
@@ -225,48 +231,101 @@ class _ViewAllClipModalState extends ConsumerState<ViewAllClipModal> {
 
                   // ── Footer Actions ──────────────────────────────────────
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+                    padding: EdgeInsets.fromLTRB(
+                      isDesktop ? 16 : 12,
+                      12,
+                      isDesktop ? 16 : 12,
+                      14,
+                    ),
                     child: Row(
                       children: [
-                        // Pin Button
-                        GlassButton(
-                          label: _isPinned ? 'Unpin' : 'Pin',
-                          icon: _isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
-                          variant: GlassButtonVariant.secondary,
-                          height: 40,
-                          fontSize: 13,
-                          onPressed: () async {
-                            final newPinned = !_isPinned;
-                            setState(() => _isPinned = newPinned);
-                            final db = ref.read(databaseProvider);
-                            await db.togglePinClip(widget.clip.id, newPinned);
-                          },
-                        ),
-                        const SizedBox(width: 8),
-
-                        // Delete Button
-                        GlassButton(
-                          label: 'Delete',
-                          icon: Icons.delete_outline_rounded,
-                          variant: GlassButtonVariant.danger,
-                          height: 40,
-                          fontSize: 13,
-                          onPressed: () async {
-                            final nav = Navigator.of(context);
-                            final db = ref.read(databaseProvider);
-                            await db.deleteClip(widget.clip.id);
-                            if (mounted) nav.pop();
-                          },
-                        ),
+                        if (isDesktop) ...[
+                          // Pin Button (Desktop: icon + label)
+                          GlassButton(
+                            label: _isPinned ? 'Unpin' : 'Pin',
+                            icon: _isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                            variant: GlassButtonVariant.secondary,
+                            height: 40,
+                            fontSize: 13,
+                            onPressed: () async {
+                              final newPinned = !_isPinned;
+                              setState(() => _isPinned = newPinned);
+                              final db = ref.read(databaseProvider);
+                              await db.togglePinClip(widget.clip.id, newPinned);
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          // Delete Button (Desktop: icon + label)
+                          GlassButton(
+                            label: 'Delete',
+                            icon: Icons.delete_outline_rounded,
+                            variant: GlassButtonVariant.danger,
+                            height: 40,
+                            fontSize: 13,
+                            onPressed: () async {
+                              final nav = Navigator.of(context);
+                              final db = ref.read(databaseProvider);
+                              await db.deleteClip(widget.clip.id);
+                              if (mounted) nav.pop();
+                            },
+                          ),
+                        ] else ...[
+                          // Pin Icon Button (Mobile: compact icon-only)
+                          Container(
+                            decoration: BoxDecoration(
+                              color: HsColors.glassFillStrong,
+                              borderRadius: BorderRadius.circular(HsColors.radiusPill),
+                              border: Border.all(color: HsColors.glassStroke),
+                            ),
+                            child: IconButton(
+                              tooltip: _isPinned ? 'Unpin' : 'Pin',
+                              icon: Icon(
+                                _isPinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+                                size: 18,
+                                color: _isPinned ? HsColors.accentWarm : HsColors.textSecondary,
+                              ),
+                              onPressed: () async {
+                                final newPinned = !_isPinned;
+                                setState(() => _isPinned = newPinned);
+                                final db = ref.read(databaseProvider);
+                                await db.togglePinClip(widget.clip.id, newPinned);
+                              },
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          // Delete Icon Button (Mobile: compact icon-only)
+                          Container(
+                            decoration: BoxDecoration(
+                              color: HsColors.danger.withAlpha(28),
+                              borderRadius: BorderRadius.circular(HsColors.radiusPill),
+                              border: Border.all(color: HsColors.danger.withAlpha(90)),
+                            ),
+                            child: IconButton(
+                              tooltip: 'Delete',
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 18,
+                                color: HsColors.danger,
+                              ),
+                              onPressed: () async {
+                                final nav = Navigator.of(context);
+                                final db = ref.read(databaseProvider);
+                                await db.deleteClip(widget.clip.id);
+                                if (mounted) nav.pop();
+                              },
+                            ),
+                          ),
+                        ],
                         const Spacer(),
 
                         // Copy Full Text Button
                         GlassButton(
-                          label: _copied ? 'Copied!' : 'Copy Text',
+                          label: _copied ? 'Copied!' : (isDesktop ? 'Copy Text' : 'Copy'),
                           icon: _copied ? Icons.check_rounded : Icons.copy_rounded,
                           variant: GlassButtonVariant.primary,
                           height: 40,
                           fontSize: 13,
+                          padding: EdgeInsets.symmetric(horizontal: isDesktop ? 18 : 16),
                           onPressed: () async {
                             final ok = await ClipboardService.instance.copyToSystemClipboard(
                               widget.clip.textContent,
