@@ -120,6 +120,20 @@ class ShareTargetService {
     }
   }
 
+  /// Publishes a temporary file into Android's public Downloads/HotShare via MediaStore
+  /// and deletes [tempPath] immediately afterwards.
+  Future<String?> saveToDownloads(String tempPath, String relativePath) async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return await _channel.invokeMethod<String>('saveToDownloads', {
+        'tempPath': tempPath,
+        'relativePath': relativePath,
+      });
+    } catch (_) {
+      return null;
+    }
+  }
+
   // ── Windows Explorer Integrations ──────────────────────────────────────────
 
   /// Path to Windows SendTo directory.

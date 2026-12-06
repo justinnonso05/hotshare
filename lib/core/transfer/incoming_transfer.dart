@@ -25,6 +25,8 @@ class IncomingTransfer {
     required this.sink,
     this.offset = 0,
     bool enableChecksum = true,
+    this.isTempStaged = false,
+    this.finalRelativePath,
   })  : received = offset,
         lastAck = offset {
     if (enableChecksum && offset == 0) {
@@ -39,6 +41,8 @@ class IncomingTransfer {
   final File file;
   final IOSink sink;
   final int offset;
+  final bool isTempStaged;
+  final String? finalRelativePath;
 
   int received;
   int lastAck;

@@ -64,7 +64,8 @@ class MainActivity : FlutterActivity() {
                     }
                     "stageContentUri" -> {
                         val uriStr = call.argument<String>("uri")
-                        val name = call.argument<String>("name") ?: "file_${System.currentTimeMillis()}"
+                        val rawName = call.argument<String>("name") ?: "file_${System.currentTimeMillis()}"
+                        val leafName = File(rawName.replace('\\', '/')).name.ifBlank { "file_${System.currentTimeMillis()}" }
                         if (uriStr == null) {
                             result.success(null)
                             return@setMethodCallHandler
@@ -74,7 +75,8 @@ class MainActivity : FlutterActivity() {
                                 val uri = Uri.parse(uriStr)
                                 val cacheFolder = File(cacheDir, "share_incoming").apply { mkdirs() }
                                 val destDir = File(cacheFolder, UUID.randomUUID().toString()).apply { mkdirs() }
-                                val destFile = File(destDir, name)
+                                val destFile = File(destDir, leafName)
+                                destFile.parentFile?.mkdirs()
                                 contentResolver.openInputStream(uri)?.use { input ->
                                     FileOutputStream(destFile).use { output ->
                                         input.copyTo(output)
@@ -83,6 +85,87 @@ class MainActivity : FlutterActivity() {
                                 runOnUiThread { result.success(destFile.absolutePath) }
                             } catch (e: Exception) {
                                 runOnUiThread { result.error("STAGE_ERROR", e.message, null) }
+                            }
+                        }
+                    }
+                    "saveToDownloads" -> {
+                        val tempPath = call.argument<String>("tempPath")
+                        val relativePath = call.argument<String>("relativePath")
+                        if (tempPath.isNullOrBlank() || relativePath.isNullOrBlank()) {
+                            result.error("INVALID_ARGS", "Missing tempPath or relativePath", null)
+                            return@setMethodCallHandler
+                        }
+                        thread {
+                            val srcFile = File(tempPath)
+                            try {
+                                if (!srcFile.exists()) {
+                                    runOnUiThread { result.error("NOT_FOUND", "Temp file missing", null) }
+                                    return@thread
+                                }
+                                val normalized = relativePath.replace('\\', '/').trimStart('/')
+                                val lastSlash = normalized.lastIndexOf('/')
+                                val fileName = if (lastSlash >= 0) normalized.substring(lastSlash + 1) else normalized
+                                val subDir = if (lastSlash > 0) normalized.substring(0, lastSlash) else ""
+                                val relDir = if (subDir.isNotEmpty()) {
+                                    "${Environment.DIRECTORY_DOWNLOADS}/HotShare/$subDir"
+                                } else {
+                                    "${Environment.DIRECTORY_DOWNLOADS}/HotShare"
+                                }
+
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                    val values = android.content.ContentValues().apply {
+                                        put(android.provider.MediaStore.Downloads.DISPLAY_NAME, fileName)
+                                        put(android.provider.MediaStore.Downloads.RELATIVE_PATH, relDir)
+                                        put(android.provider.MediaStore.Downloads.IS_PENDING, 1)
+                                    }
+                                    val collection = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+                                    val itemUri = contentResolver.insert(collection, values)
+                                        ?: throw Exception("MediaStore insert returned null")
+                                    try {
+                                        contentResolver.openOutputStream(itemUri)?.use { out ->
+                                            srcFile.inputStream().use { input ->
+                                                input.copyTo(out)
+                                            }
+                                        } ?: throw Exception("Failed to open MediaStore output stream")
+
+                                        val doneValues = android.content.ContentValues().apply {
+                                            put(android.provider.MediaStore.Downloads.IS_PENDING, 0)
+                                        }
+                                        contentResolver.update(itemUri, doneValues, null, null)
+
+                                        var savedPath: String? = null
+                                        contentResolver.query(
+                                            itemUri,
+                                            arrayOf(android.provider.MediaStore.Downloads.DATA),
+                                            null,
+                                            null,
+                                            null
+                                        )?.use { cursor ->
+                                            if (cursor.moveToFirst()) {
+                                                val idx = cursor.getColumnIndex(android.provider.MediaStore.Downloads.DATA)
+                                                if (idx != -1) savedPath = cursor.getString(idx)
+                                            }
+                                        }
+                                        runOnUiThread { result.success(savedPath ?: itemUri.toString()) }
+                                    } catch (e: Exception) {
+                                        try { contentResolver.delete(itemUri, null, null) } catch (_: Exception) {}
+                                        throw e
+                                    }
+                                } else {
+                                    val baseDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                                    val targetDir = File(baseDir, if (subDir.isNotEmpty()) "HotShare/$subDir" else "HotShare").apply { mkdirs() }
+                                    val destFile = File(targetDir, fileName)
+                                    srcFile.inputStream().use { input ->
+                                        FileOutputStream(destFile).use { out ->
+                                            input.copyTo(out)
+                                        }
+                                    }
+                                    runOnUiThread { result.success(destFile.absolutePath) }
+                                }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("SAVE_ERROR", e.message, null) }
+                            } finally {
+                                try { srcFile.delete() } catch (_: Exception) {}
                             }
                         }
                     }

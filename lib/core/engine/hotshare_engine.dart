@@ -62,6 +62,7 @@ class HotShareEngine {
   Completer<int?>? _acceptWaiter;
   Completer<void>? _creditWaiter;
   Completer<bool>? _resultWaiter;
+  String? _lastResultError;
   int _acked = 0;
 
   // Heartbeat & Persistence
@@ -1088,6 +1089,21 @@ class HotShareEngine {
       file = candidateFile;
     }
 
+    var isTempStaged = false;
+    if (Platform.isAndroid) {
+      try {
+        final raf = file.openSync(mode: resumeOffset > 0 ? FileMode.append : FileMode.write);
+        raf.closeSync();
+      } on FileSystemException {
+        // Scoped Storage on newer Android blocked direct write into Download/HotShare
+        // (e.g. unowned .apk/.exe collision). Stage in temp and publish via MediaStore.
+        isTempStaged = true;
+        resumeOffset = 0;
+        final leaf = sanitizeFileName(displayName);
+        file = File('${Directory.systemTemp.path}${Platform.pathSeparator}hs_recv_${id}_$leaf');
+      }
+    }
+
     final kind = StorageResolver.classifyFileKind(displayName);
     await _db.insertTransfer(TransfersCompanion(
       id: drift.Value(id),
@@ -1110,6 +1126,8 @@ class HotShareEngine {
       file: file,
       sink: sink,
       offset: resumeOffset,
+      isTempStaged: isTempStaged,
+      finalRelativePath: isTempStaged ? displayName : null,
     );
 
     _incoming = inc;
@@ -1226,6 +1244,27 @@ class HotShareEngine {
       errorReason = e.toString();
     }
 
+    String? savedPath = ok ? inc.file.path : null;
+    if (ok && inc.isTempStaged) {
+      final published = await ShareTargetService.instance.saveToDownloads(
+        inc.file.path,
+        inc.finalRelativePath ?? inc.name,
+      );
+      if (published == null) {
+        ok = false;
+        errorReason = 'Could not save file to Downloads';
+        savedPath = null;
+      } else {
+        savedPath = published;
+      }
+      // Ensure temp file is always purged immediately so cache never grows
+      try {
+        if (await inc.file.exists()) {
+          await inc.file.delete();
+        }
+      } catch (_) {}
+    }
+
     if (!ok) {
       errorReason ??= 'Size mismatch: got ${inc.received} of ${inc.size}';
       try {
@@ -1235,7 +1274,12 @@ class HotShareEngine {
       } catch (_) {}
     }
 
-    _socket?.add(jsonEncode({'t': 'result', 'id': inc.id, 'ok': ok}));
+    _socket?.add(jsonEncode({
+      't': 'result',
+      'id': inc.id,
+      'ok': ok,
+      if (!ok && errorReason != null) 'reason': errorReason,
+    }));
 
     final durationSec = inc.received > 0 && _recvStartTime != null
         ? DateTime.now().difference(_recvStartTime!).inMilliseconds / 1000.0
@@ -1245,19 +1289,19 @@ class HotShareEngine {
     await _db.completeTransfer(
       inc.id,
       status: ok ? 'done' : 'failed',
-      localPath: ok ? inc.file.path : null,
+      localPath: savedPath,
       error: ok ? null : errorReason,
       avgSpeed: avgSpeed,
     );
 
-    if (ok) {
-      await StorageResolver.scanMedia(inc.file.path);
+    if (ok && savedPath != null && !savedPath.startsWith('content://')) {
+      await StorageResolver.scanMedia(savedPath);
     }
 
     _eventController.add(TransferCompletedEvent(
       id: inc.id,
       name: inc.name,
-      filePath: ok ? inc.file.path : null,
+      filePath: savedPath,
       size: inc.size,
       isSending: false,
       success: ok,
@@ -1309,6 +1353,7 @@ class HotShareEngine {
   }
 
   void _onResult(Map<String, dynamic> m) {
+    _lastResultError = m['reason'] as String?;
     final w = _resultWaiter;
     if (w != null && !w.isCompleted) w.complete(m['ok'] == true);
   }
@@ -1322,6 +1367,7 @@ class HotShareEngine {
     for (final payload in payloads) {
       if (_socket == null) break;
       var effectivePayload = payload;
+      File? stagedTempFile;
       if (payload.contentUri != null &&
           (payload.file.path.isEmpty || !await payload.file.exists())) {
         _log('Preparing ${payload.relativePath}...');
@@ -1331,17 +1377,39 @@ class HotShareEngine {
         );
         if (stagedPath == null) {
           _log('Failed to access ${payload.relativePath}');
+          _eventController.add(TransferCompletedEvent(
+            id: 'stage_fail_${DateTime.now().microsecondsSinceEpoch}',
+            name: payload.relativePath,
+            size: payload.size,
+            isSending: true,
+            success: false,
+            error: 'Could not read file from Android storage',
+          ));
           continue;
         }
-        final stagedFile = File(stagedPath);
-        final actualSize = await stagedFile.length();
+        stagedTempFile = File(stagedPath);
+        final actualSize = await stagedTempFile.length();
         effectivePayload = FilePayload(
-          file: stagedFile,
+          file: stagedTempFile,
           relativePath: payload.relativePath,
           size: actualSize,
         );
       }
-      await _sendFilePayload(effectivePayload);
+      try {
+        await _sendFilePayload(effectivePayload);
+      } finally {
+        if (stagedTempFile != null) {
+          try {
+            if (await stagedTempFile.exists()) {
+              await stagedTempFile.delete();
+            }
+            final parent = stagedTempFile.parent;
+            if (await parent.exists() && parent.path.contains('share_incoming')) {
+              await parent.delete();
+            }
+          } catch (_) {}
+        }
+      }
     }
   }
 
@@ -1509,6 +1577,7 @@ class HotShareEngine {
       shaHasher?.close();
       final shaHex = shaAcc?.value?.toString();
 
+      _lastResultError = null;
       _resultWaiter = Completer<bool>();
       final donePayload = <String, dynamic>{
         't': 'done',
@@ -1522,6 +1591,7 @@ class HotShareEngine {
 
       final ok = await _resultWaiter!.future
           .timeout(const Duration(seconds: 60), onTimeout: () => false);
+      final errMsg = ok ? null : (_lastResultError ?? 'Integrity verification failed');
 
       final durationSec = sent > 0
           ? DateTime.now().difference(startTime).inMilliseconds / 1000.0
@@ -1532,7 +1602,7 @@ class HotShareEngine {
         id,
         status: ok ? 'done' : 'failed',
         localPath: file.path,
-        error: ok ? null : 'Integrity verification failed',
+        error: errMsg,
         avgSpeed: avgSpeed,
       );
 
@@ -1542,7 +1612,7 @@ class HotShareEngine {
         size: size,
         isSending: true,
         success: ok,
-        error: ok ? null : 'Integrity verification failed',
+        error: errMsg,
       ));
 
       AndroidForegroundServiceManager.updateNotification(
