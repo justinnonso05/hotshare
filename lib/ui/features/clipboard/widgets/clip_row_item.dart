@@ -376,11 +376,15 @@ class _ClipRowItemState extends ConsumerState<ClipRowItem> {
                     const SizedBox(height: 4),
                     Row(
                       children: [
-                        Text(
-                          '${widget.sourceDeviceName} → ${widget.targetDeviceName}',
-                          style: HsText.caption.copyWith(
-                            color: HsColors.textSecondary,
-                            fontSize: 12,
+                        Flexible(
+                          child: Text(
+                            '${widget.sourceDeviceName} → ${widget.targetDeviceName}',
+                            style: HsText.caption.copyWith(
+                              color: HsColors.textSecondary,
+                              fontSize: 12,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -390,6 +394,7 @@ class _ClipRowItemState extends ConsumerState<ClipRowItem> {
                             color: HsColors.textTertiary,
                             fontSize: 12,
                           ),
+                          maxLines: 1,
                         ),
                         const SizedBox(width: 8),
                         _buildDeliveryIcon(),

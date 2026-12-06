@@ -556,6 +556,14 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
     }
 
     Future<void> pickFolder() async {
+      if (Platform.isAndroid) {
+        final payloads = await ShareTargetService.instance.pickFolderFast();
+        if (payloads.isEmpty) return;
+        ref.read(transferQueueProvider.notifier).enqueueOutgoingPayloads(payloads);
+        ref.read(engineProvider).send(SendPayloadsCommand(payloads));
+        return;
+      }
+
       final folderPath = await FilePicker.getDirectoryPath();
       if (folderPath == null || folderPath.isEmpty) return;
       await ref

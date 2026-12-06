@@ -142,11 +142,13 @@ class _ViewAllClipModalState extends ConsumerState<ViewAllClipModal> {
                                     color: HsColors.accentPrimary,
                                   ),
                                   const SizedBox(width: 6),
-                                  Text(
-                                    '${widget.sourceDeviceName} → ${widget.targetDeviceName}',
-                                    style: HsText.headline.copyWith(fontSize: 16),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                  Flexible(
+                                    child: Text(
+                                      '${widget.sourceDeviceName} → ${widget.targetDeviceName}',
+                                      style: HsText.headline.copyWith(fontSize: 16),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
                                   if (_isPinned) ...[
                                     const SizedBox(width: 8),

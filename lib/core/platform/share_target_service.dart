@@ -68,28 +68,43 @@ class ShareTargetService {
     if (!Platform.isAndroid) return const [];
     try {
       final rawList = await _channel.invokeMethod<List<dynamic>>('pickFilesFast');
-      if (rawList == null || rawList.isEmpty) return const [];
-
-      final payloads = <FilePayload>[];
-      for (final item in rawList) {
-        if (item is Map) {
-          final directPath = item['path'] as String?;
-          final uri = item['uri'] as String?;
-          final name = (item['name'] as String?) ?? 'file';
-          final size = (item['size'] as num?)?.toInt() ?? 0;
-
-          payloads.add(FilePayload(
-            file: File(directPath ?? ''),
-            relativePath: name,
-            size: size,
-            contentUri: directPath == null ? uri : null,
-          ));
-        }
-      }
-      return payloads;
+      return _parsePickedPayloads(rawList);
     } catch (_) {
       return const [];
     }
+  }
+
+  /// Native Android SAF folder picker (`ACTION_OPEN_DOCUMENT_TREE`) that
+  /// traverses child documents reliably across all Android OS versions.
+  Future<List<FilePayload>> pickFolderFast() async {
+    if (!Platform.isAndroid) return const [];
+    try {
+      final rawList = await _channel.invokeMethod<List<dynamic>>('pickFolderFast');
+      return _parsePickedPayloads(rawList);
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  List<FilePayload> _parsePickedPayloads(List<dynamic>? rawList) {
+    if (rawList == null || rawList.isEmpty) return const [];
+    final payloads = <FilePayload>[];
+    for (final item in rawList) {
+      if (item is Map) {
+        final directPath = item['path'] as String?;
+        final uri = item['uri'] as String?;
+        final name = (item['name'] as String?) ?? 'file';
+        final size = (item['size'] as num?)?.toInt() ?? 0;
+
+        payloads.add(FilePayload(
+          file: File(directPath ?? ''),
+          relativePath: name,
+          size: size,
+          contentUri: directPath == null ? uri : null,
+        ));
+      }
+    }
+    return payloads;
   }
 
   /// Copies a single non-direct Android content:// URI to cache on demand.

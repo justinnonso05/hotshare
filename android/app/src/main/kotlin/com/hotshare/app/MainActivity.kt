@@ -22,6 +22,7 @@ class MainActivity : FlutterActivity() {
     private val clipboardChannelName = "com.hotshare.app/clipboard"
     private val updaterChannelName = "com.hotshare.app/updater"
     private val pickFilesRequestCode = 7001
+    private val pickFolderRequestCode = 7002
 
     private var methodChannel: MethodChannel? = null
     private var clipboardChannel: MethodChannel? = null
@@ -48,6 +49,18 @@ class MainActivity : FlutterActivity() {
                         }
                         @Suppress("DEPRECATION")
                         startActivityForResult(intent, pickFilesRequestCode)
+                    }
+                    "pickFolderFast" -> {
+                        if (pendingPickResult != null) {
+                            result.error("PICK_IN_PROGRESS", "File picker already open", null)
+                            return@setMethodCallHandler
+                        }
+                        pendingPickResult = result
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, pickFolderRequestCode)
                     }
                     "stageContentUri" -> {
                         val uriStr = call.argument<String>("uri")
@@ -336,6 +349,98 @@ class MainActivity : FlutterActivity() {
 
                 runOnUiThread {
                     result.success(picked)
+                }
+            }
+        } else if (requestCode == pickFolderRequestCode) {
+            val result = pendingPickResult
+            pendingPickResult = null
+            if (result == null) return
+
+            val treeUri = data?.data
+            if (resultCode != Activity.RESULT_OK || treeUri == null) {
+                result.success(emptyList<Map<String, Any?>>())
+                return
+            }
+
+            thread {
+                val picked = mutableListOf<Map<String, Any?>>()
+                try {
+                    val treeDocId = DocumentsContract.getTreeDocumentId(treeUri)
+                    val rootName = getTreeRootName(treeUri, treeDocId)
+                    collectTreeFiles(treeUri, treeDocId, rootName, picked)
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+                runOnUiThread {
+                    result.success(picked)
+                }
+            }
+        }
+    }
+
+    private fun getTreeRootName(treeUri: Uri, treeDocId: String): String {
+        val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, treeDocId)
+        try {
+            contentResolver.query(
+                docUri,
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    if (idx != -1) {
+                        val name = cursor.getString(idx)
+                        if (!name.isNullOrBlank()) return name
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        val fallback = treeDocId.substringAfterLast(':').substringAfterLast('/')
+        return if (fallback.isNotBlank()) fallback else "Folder"
+    }
+
+    private fun collectTreeFiles(
+        treeUri: Uri,
+        parentDocId: String,
+        relativePrefix: String,
+        out: MutableList<Map<String, Any?>>
+    ) {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        val projection = arrayOf(
+            DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+            DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+            DocumentsContract.Document.COLUMN_MIME_TYPE,
+            DocumentsContract.Document.COLUMN_SIZE
+        )
+        contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+            val idIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            val sizeIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_SIZE)
+
+            while (cursor.moveToNext()) {
+                if (idIdx == -1) continue
+                val docId = cursor.getString(idIdx) ?: continue
+                val displayName = if (nameIdx != -1) cursor.getString(nameIdx) else null
+                val safeName = if (!displayName.isNullOrBlank()) displayName else "item"
+                val mimeType = if (mimeIdx != -1) cursor.getString(mimeIdx) else null
+                val size = if (sizeIdx != -1 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else 0L
+
+                if (mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    collectTreeFiles(treeUri, docId, "$relativePrefix/$safeName", out)
+                } else {
+                    val fileUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId)
+                    val directPath = tryResolveDirectPath(fileUri)
+                    out.add(
+                        mapOf(
+                            "path" to directPath,
+                            "uri" to fileUri.toString(),
+                            "name" to "$relativePrefix/$safeName",
+                            "size" to size
+                        )
+                    )
                 }
             }
         }

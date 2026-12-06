@@ -210,6 +210,8 @@ class UpdaterNotifier extends Notifier<UpdaterState> {
   }
 
   Future<void> startDownloadAndInstall() async {
+    if (state.status == UpdaterUiStatus.downloading) return;
+
     final manifest = state.manifest;
     if (manifest == null) return;
 
@@ -231,8 +233,8 @@ class UpdaterNotifier extends Notifier<UpdaterState> {
       return;
     }
 
-    _cancelToken?.cancel();
-    _cancelToken = CancelToken();
+    final token = CancelToken();
+    _cancelToken = token;
 
     state = state.copyWith(
       status: UpdaterUiStatus.downloading,
@@ -246,8 +248,9 @@ class UpdaterNotifier extends Notifier<UpdaterState> {
       final path = await UpdateService.instance.downloadAndVerify(
         asset: asset,
         version: manifest.version,
-        cancelToken: _cancelToken!,
+        cancelToken: token,
         onProgress: (done, total) {
+          if (!identical(_cancelToken, token)) return;
           state = state.copyWith(
             bytesDone: done,
             totalBytes: total,
@@ -256,18 +259,63 @@ class UpdaterNotifier extends Notifier<UpdaterState> {
         },
       );
 
+      if (!identical(_cancelToken, token)) return;
       state = state.copyWith(downloadedPath: path);
       await _triggerInstall(path);
     } catch (e) {
-      if (_cancelToken?.isCancelled == true) {
-        state = state.copyWith(status: UpdaterUiStatus.idle);
+      if (token.isCancelled ||
+          (e is DioException && e.type == DioExceptionType.cancel)) {
+        if (identical(_cancelToken, token)) {
+          state = state.copyWith(status: UpdaterUiStatus.idle);
+        }
         return;
       }
+      if (!identical(_cancelToken, token)) return;
       state = state.copyWith(
         status: UpdaterUiStatus.error,
-        errorMessage: e.toString(),
+        errorMessage: _friendlyErrorMessage(e),
       );
     }
+  }
+
+  String _friendlyErrorMessage(Object e) {
+    if (e is DioException) {
+      switch (e.type) {
+        case DioExceptionType.connectionTimeout:
+        case DioExceptionType.sendTimeout:
+        case DioExceptionType.receiveTimeout:
+          return 'Download timed out. Check your internet connection and try again.';
+        case DioExceptionType.connectionError:
+          return 'Could not reach the update server. Check your internet connection.';
+        case DioExceptionType.badResponse:
+          final code = e.response?.statusCode;
+          return code != null
+              ? 'Update server returned an error (HTTP $code). Please try again later.'
+              : 'Update server returned an unexpected response. Please try again later.';
+        case DioExceptionType.badCertificate:
+          return 'Secure connection to the update server failed. Check your device clock and network.';
+        case DioExceptionType.cancel:
+          return 'Update download was cancelled.';
+        case DioExceptionType.unknown:
+          if (e.error is SocketException) {
+            return 'Connection lost while downloading. Check your internet and try again.';
+          }
+          return 'Network error while downloading the update. Please try again.';
+        default:
+          return 'Network error while downloading the update. Please try again.';
+      }
+    }
+    if (e is SocketException || e is HandshakeException) {
+      return 'Connection lost while downloading. Check your internet and try again.';
+    }
+    if (e is FileSystemException) {
+      return 'Could not save the update file. Check storage permissions and free space.';
+    }
+    final raw = e.toString().toLowerCase();
+    if (raw.contains('corrupted')) {
+      return 'Downloaded update failed verification. Please try again.';
+    }
+    return 'Something went wrong while updating. Please try again.';
   }
 
   Future<void> _triggerInstall(String path) async {
