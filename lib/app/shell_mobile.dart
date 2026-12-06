@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../state/updater_provider.dart';
 import '../ui/design_system/design_system.dart';
 
 /// Bottom navigation item descriptor.
@@ -79,7 +81,7 @@ class MobileShellState extends State<MobileShell> {
   }
 }
 
-class _FloatingNavBar extends StatelessWidget {
+class _FloatingNavBar extends ConsumerWidget {
   final int selectedIndex;
   final ValueChanged<int> onTap;
 
@@ -89,8 +91,9 @@ class _FloatingNavBar extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
+    final showSettingsDot = ref.watch(updaterProvider).postponed;
 
     return Padding(
       padding: EdgeInsets.only(
@@ -140,14 +143,32 @@ class _FloatingNavBar extends StatelessWidget {
                               child: AnimatedScale(
                                 duration: const Duration(milliseconds: 200),
                                 scale: i == selectedIndex ? 1.05 : 0.95,
-                                child: Icon(
-                                  i == selectedIndex
-                                      ? _navItems[i].activeIcon
-                                      : _navItems[i].icon,
-                                  size: 22,
-                                  color: i == selectedIndex
-                                      ? HsColors.bgBase
-                                      : HsColors.textTertiary,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  children: [
+                                    Icon(
+                                      i == selectedIndex
+                                          ? _navItems[i].activeIcon
+                                          : _navItems[i].icon,
+                                      size: 22,
+                                      color: i == selectedIndex
+                                          ? HsColors.bgBase
+                                          : HsColors.textTertiary,
+                                    ),
+                                    if (showSettingsDot && _navItems[i].label == 'Settings')
+                                      Positioned(
+                                        top: -2,
+                                        right: -4,
+                                        child: Container(
+                                          width: 8,
+                                          height: 8,
+                                          decoration: const BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            color: HsColors.accentPrimary,
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),

@@ -11,6 +11,7 @@ import '../../data/db/app_database.dart';
 import '../constants/network_constants.dart';
 import '../diagnostics/app_logger.dart';
 import '../platform/android_foreground.dart';
+import '../platform/share_target_service.dart';
 import '../security/identity.dart';
 import '../security/pairing.dart';
 import '../storage/storage_helper.dart';
@@ -136,6 +137,8 @@ class HotShareEngine {
       _disconnect();
     } else if (cmd is SendFilesCommand) {
       _sendFiles(cmd.paths);
+    } else if (cmd is SendPayloadsCommand) {
+      _sendPayloads(cmd.payloads);
     } else if (cmd is SendTextCommand) {
       _sendText(cmd.text);
     } else if (cmd is RunBenchmarkCommand) {
@@ -1312,9 +1315,33 @@ class HotShareEngine {
 
   Future<void> _sendFiles(List<String> paths) async {
     final payloads = await expandPaths(paths);
+    await _sendPayloads(payloads);
+  }
+
+  Future<void> _sendPayloads(List<FilePayload> payloads) async {
     for (final payload in payloads) {
       if (_socket == null) break;
-      await _sendFilePayload(payload);
+      var effectivePayload = payload;
+      if (payload.contentUri != null &&
+          (payload.file.path.isEmpty || !await payload.file.exists())) {
+        _log('Preparing ${payload.relativePath}...');
+        final stagedPath = await ShareTargetService.instance.stageContentUri(
+          payload.contentUri!,
+          payload.relativePath,
+        );
+        if (stagedPath == null) {
+          _log('Failed to access ${payload.relativePath}');
+          continue;
+        }
+        final stagedFile = File(stagedPath);
+        final actualSize = await stagedFile.length();
+        effectivePayload = FilePayload(
+          file: stagedFile,
+          relativePath: payload.relativePath,
+          size: actualSize,
+        );
+      }
+      await _sendFilePayload(effectivePayload);
     }
   }
 

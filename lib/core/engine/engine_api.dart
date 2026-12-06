@@ -2,6 +2,8 @@
 /// and events emitted by the HotShare engine.
 library;
 
+import '../storage/storage_helper.dart';
+
 // -----------------------------------------------------------------------------
 // Commands (UI/Client -> Engine)
 // -----------------------------------------------------------------------------
@@ -28,6 +30,11 @@ class DisconnectCommand extends EngineCommand {
 class SendFilesCommand extends EngineCommand {
   final List<String> paths;
   const SendFilesCommand(this.paths);
+}
+
+class SendPayloadsCommand extends EngineCommand {
+  final List<FilePayload> payloads;
+  const SendPayloadsCommand(this.payloads);
 }
 
 class SendTextCommand extends EngineCommand {

@@ -3,7 +3,7 @@
 ; bundled VC++ runtime DLLs, and conditional VC++ Redistributable fallback.
 
 #define MyAppName "HotShare"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "HotShare Team"
 #define MyAppURL "https://github.com/justinnonso05/hotshare"
 #define MyAppExeName "hotshare.exe"
@@ -28,6 +28,8 @@ WizardStyle=modern
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+CloseApplications=yes
+RestartApplications=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

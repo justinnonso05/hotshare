@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 
+import '../storage/storage_helper.dart';
+
 /// Manages system-level sharing: Android Share Sheet intent listening
 /// and Windows Explorer context menu & SendTo integration.
 class ShareTargetService {
@@ -57,6 +59,49 @@ class ShareTargetService {
       try {
         await _channel.invokeMethod('clearShareCache');
       } catch (_) {}
+    }
+  }
+
+  /// Fast native Android multi-file picker that resolves direct storage paths
+  /// and metadata immediately without copying gigabytes into cache first.
+  Future<List<FilePayload>> pickFilesFast() async {
+    if (!Platform.isAndroid) return const [];
+    try {
+      final rawList = await _channel.invokeMethod<List<dynamic>>('pickFilesFast');
+      if (rawList == null || rawList.isEmpty) return const [];
+
+      final payloads = <FilePayload>[];
+      for (final item in rawList) {
+        if (item is Map) {
+          final directPath = item['path'] as String?;
+          final uri = item['uri'] as String?;
+          final name = (item['name'] as String?) ?? 'file';
+          final size = (item['size'] as num?)?.toInt() ?? 0;
+
+          payloads.add(FilePayload(
+            file: File(directPath ?? ''),
+            relativePath: name,
+            size: size,
+            contentUri: directPath == null ? uri : null,
+          ));
+        }
+      }
+      return payloads;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Copies a single non-direct Android content:// URI to cache on demand.
+  Future<String?> stageContentUri(String uri, String name) async {
+    if (!Platform.isAndroid) return null;
+    try {
+      return await _channel.invokeMethod<String>('stageContentUri', {
+        'uri': uri,
+        'name': name,
+      });
+    } catch (_) {
+      return null;
     }
   }
 

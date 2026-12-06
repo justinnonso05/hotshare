@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:window_manager/window_manager.dart';
 
 import '../state/engine_provider.dart';
+import '../state/updater_provider.dart';
 import '../ui/design_system/design_system.dart';
 
 /// Desktop shell for Windows: custom title bar + left navigation rail.
@@ -60,6 +61,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell>
   @override
   Widget build(BuildContext context) {
     final connState = ref.watch(peerConnectionProvider);
+    final updatePostponed = ref.watch(updaterProvider).postponed;
     final dotState = connState.isConnected
         ? StatusDotState.online
         : StatusDotState.offline;
@@ -78,6 +80,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell>
                 _NavRail(
                   items: widget.railItems,
                   selectedIndex: _index,
+                  showSettingsDot: updatePostponed,
                   onTap: (i) => setState(() => _index = i),
                 ),
                 // Page content — max width 960, centered
@@ -207,11 +210,13 @@ class _WindowButtonState extends State<_WindowButton> {
 class _NavRail extends StatelessWidget {
   final List<RailItem> items;
   final int selectedIndex;
+  final bool showSettingsDot;
   final ValueChanged<int> onTap;
 
   const _NavRail({
     required this.items,
     required this.selectedIndex,
+    required this.showSettingsDot,
     required this.onTap,
   });
 
@@ -227,6 +232,7 @@ class _NavRail extends StatelessWidget {
             _RailButton(
               item: items[i],
               isSelected: i == selectedIndex,
+              showDot: showSettingsDot && items[i].label == 'Settings',
               onTap: () => onTap(i),
             ),
         ],
@@ -238,11 +244,13 @@ class _NavRail extends StatelessWidget {
 class _RailButton extends StatefulWidget {
   final RailItem item;
   final bool isSelected;
+  final bool showDot;
   final VoidCallback onTap;
 
   const _RailButton({
     required this.item,
     required this.isSelected,
+    this.showDot = false,
     required this.onTap,
   });
 
@@ -282,12 +290,30 @@ class _RailButtonState extends State<_RailButton> {
                     )
                   : null,
             ),
-            child: Icon(
-              widget.item.icon,
-              size: 22,
-              color: widget.isSelected
-                  ? HsColors.accentPrimary
-                  : HsColors.textTertiary,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Icon(
+                  widget.item.icon,
+                  size: 22,
+                  color: widget.isSelected
+                      ? HsColors.accentPrimary
+                      : HsColors.textTertiary,
+                ),
+                if (widget.showDot)
+                  Positioned(
+                    top: 10,
+                    right: 12,
+                    child: Container(
+                      width: 8,
+                      height: 8,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: HsColors.accentPrimary,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),

@@ -29,6 +29,13 @@ class AppSettings {
   final int clipMaxItems; // default 200
   final bool ignoreSensitiveClips;
 
+  // In-app updater settings
+  final bool autoCheckUpdates;
+  final bool includeBetaUpdates;
+  final int lastUpdateCheckMs;
+  final int skippedUpdateBuild;
+  final int lastSeenInstalledBuild;
+
   const AppSettings({
     this.deviceName = '',
     this.autoAcceptTrusted = true,
@@ -51,6 +58,11 @@ class AppSettings {
     this.clipHistoryRetentionDays = 7,
     this.clipMaxItems = 200,
     this.ignoreSensitiveClips = true,
+    this.autoCheckUpdates = true,
+    this.includeBetaUpdates = false,
+    this.lastUpdateCheckMs = 0,
+    this.skippedUpdateBuild = 0,
+    this.lastSeenInstalledBuild = 0,
   });
 
   AppSettings copyWith({
@@ -75,6 +87,11 @@ class AppSettings {
     int? clipHistoryRetentionDays,
     int? clipMaxItems,
     bool? ignoreSensitiveClips,
+    bool? autoCheckUpdates,
+    bool? includeBetaUpdates,
+    int? lastUpdateCheckMs,
+    int? skippedUpdateBuild,
+    int? lastSeenInstalledBuild,
   }) {
     return AppSettings(
       deviceName: deviceName ?? this.deviceName,
@@ -101,6 +118,12 @@ class AppSettings {
           clipHistoryRetentionDays ?? this.clipHistoryRetentionDays,
       clipMaxItems: clipMaxItems ?? this.clipMaxItems,
       ignoreSensitiveClips: ignoreSensitiveClips ?? this.ignoreSensitiveClips,
+      autoCheckUpdates: autoCheckUpdates ?? this.autoCheckUpdates,
+      includeBetaUpdates: includeBetaUpdates ?? this.includeBetaUpdates,
+      lastUpdateCheckMs: lastUpdateCheckMs ?? this.lastUpdateCheckMs,
+      skippedUpdateBuild: skippedUpdateBuild ?? this.skippedUpdateBuild,
+      lastSeenInstalledBuild:
+          lastSeenInstalledBuild ?? this.lastSeenInstalledBuild,
     );
   }
 }
@@ -157,6 +180,16 @@ class SettingsNotifier extends Notifier<AppSettings> {
       clipMaxItems: prefs.getInt('${_keyPrefix}clipMaxItems') ?? 200,
       ignoreSensitiveClips:
           prefs.getBool('${_keyPrefix}ignoreSensitiveClips') ?? true,
+      autoCheckUpdates:
+          prefs.getBool('${_keyPrefix}autoCheckUpdates') ?? true,
+      includeBetaUpdates:
+          prefs.getBool('${_keyPrefix}includeBetaUpdates') ?? false,
+      lastUpdateCheckMs:
+          prefs.getInt('${_keyPrefix}lastUpdateCheckMs') ?? 0,
+      skippedUpdateBuild:
+          prefs.getInt('${_keyPrefix}skippedUpdateBuild') ?? 0,
+      lastSeenInstalledBuild:
+          prefs.getInt('${_keyPrefix}lastSeenInstalledBuild') ?? 0,
     );
   }
 
@@ -201,6 +234,16 @@ class SettingsNotifier extends Notifier<AppSettings> {
         '${_keyPrefix}clipMaxItems', updated.clipMaxItems);
     await prefs.setBool(
         '${_keyPrefix}ignoreSensitiveClips', updated.ignoreSensitiveClips);
+    await prefs.setBool(
+        '${_keyPrefix}autoCheckUpdates', updated.autoCheckUpdates);
+    await prefs.setBool(
+        '${_keyPrefix}includeBetaUpdates', updated.includeBetaUpdates);
+    await prefs.setInt(
+        '${_keyPrefix}lastUpdateCheckMs', updated.lastUpdateCheckMs);
+    await prefs.setInt(
+        '${_keyPrefix}skippedUpdateBuild', updated.skippedUpdateBuild);
+    await prefs.setInt(
+        '${_keyPrefix}lastSeenInstalledBuild', updated.lastSeenInstalledBuild);
   }
 }
 

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'package:path_provider/path_provider.dart';
 
 /// Resolves the default HotShare save folder on the current platform.
@@ -46,23 +47,29 @@ class FilePayload {
   final File file;
   final String relativePath;
   final int size;
+  final String? contentUri;
 
   const FilePayload({
     required this.file,
     required this.relativePath,
     required this.size,
+    this.contentUri,
   });
 }
 
 /// Expands a list of file/directory paths into flat [FilePayload] items with preserved relative paths.
-Future<List<FilePayload>> expandPaths(List<String> paths) async {
+Future<List<FilePayload>> expandPaths(List<String> paths) {
+  return Isolate.run(() => _expandPathsSync(paths));
+}
+
+List<FilePayload> _expandPathsSync(List<String> paths) {
   final payloads = <FilePayload>[];
 
   for (final rawPath in paths) {
     final cleanPath = rawPath.trim();
     if (cleanPath.isEmpty) continue;
 
-    final type = await FileSystemEntity.type(cleanPath);
+    final type = FileSystemEntity.typeSync(cleanPath);
     if (type == FileSystemEntityType.directory) {
       final dir = Directory(cleanPath);
       final normalizedDir = dir.path.replaceAll('\\', '/');
@@ -86,7 +93,7 @@ Future<List<FilePayload>> expandPaths(List<String> paths) async {
             final relativePath = '$rootFolderName/$subPath';
             int size = 0;
             try {
-              size = await entity.length();
+              size = entity.lengthSync();
             } catch (_) {}
 
             payloads.add(FilePayload(
@@ -102,7 +109,7 @@ Future<List<FilePayload>> expandPaths(List<String> paths) async {
       final fileName = cleanPath.split(RegExp(r'[\\/]')).where((s) => s.isNotEmpty).last;
       int size = 0;
       try {
-        size = await file.length();
+        size = file.lengthSync();
       } catch (_) {}
       payloads.add(FilePayload(
         file: file,

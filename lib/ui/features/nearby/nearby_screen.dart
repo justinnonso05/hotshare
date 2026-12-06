@@ -11,6 +11,7 @@ import '../../../core/engine/engine_api.dart';
 import '../../../core/net/gateway_finder.dart';
 import '../../../core/net/lan_discovery_service.dart';
 import '../../../core/net/subnet_scanner.dart';
+import '../../../core/platform/share_target_service.dart';
 import '../../../core/storage/storage_resolver.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../data/settings/app_settings.dart';
@@ -537,6 +538,14 @@ class _NearbyScreenState extends ConsumerState<NearbyScreen> {
     }
 
     Future<void> pickFiles() async {
+      if (Platform.isAndroid) {
+        final payloads = await ShareTargetService.instance.pickFilesFast();
+        if (payloads.isEmpty) return;
+        ref.read(transferQueueProvider.notifier).enqueueOutgoingPayloads(payloads);
+        ref.read(engineProvider).send(SendPayloadsCommand(payloads));
+        return;
+      }
+
       final result = await FilePicker.pickFiles();
       if (result.isEmpty) return;
       final paths =

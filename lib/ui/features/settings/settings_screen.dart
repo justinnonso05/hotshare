@@ -6,8 +6,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/engine/engine_api.dart';
 import '../../../core/net/lan_discovery_service.dart';
 import '../../../core/platform/share_target_service.dart';
+import '../../../core/updater/updater_config.dart';
 import '../../../data/settings/app_settings.dart';
 import '../../../state/engine_provider.dart';
+import '../../../state/updater_provider.dart';
 import '../../../ui/design_system/design_system.dart';
 import '../clipboard/widgets/clipboard_modals.dart';
 
@@ -444,6 +446,118 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
             ),
 
+            const SizedBox(height: 24),
+
+            // ── About & Updates ──────────────────────────────────────────────
+            _SectionHeader(title: 'About & Updates'),
+            Builder(
+              builder: (context) {
+                final updater = ref.watch(updaterProvider);
+                final isChecking = updater.status == UpdaterUiStatus.checking;
+
+                String lastCheckedLabel = 'Never';
+                if (settings.lastUpdateCheckMs > 0) {
+                  final diff = DateTime.now().difference(
+                    DateTime.fromMillisecondsSinceEpoch(settings.lastUpdateCheckMs),
+                  );
+                  if (diff.inMinutes < 1) {
+                    lastCheckedLabel = 'Just now';
+                  } else if (diff.inMinutes < 60) {
+                    lastCheckedLabel = '${diff.inMinutes}m ago';
+                  } else if (diff.inHours < 24) {
+                    lastCheckedLabel = '${diff.inHours}h ago';
+                  } else {
+                    lastCheckedLabel = '${diff.inDays}d ago';
+                  }
+                }
+
+                return GlassSurface(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Version ${updater.installedVersion} (Build ${updater.installedBuild})',
+                                    style: HsText.title.copyWith(fontSize: 14),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    updater.status == UpdaterUiStatus.upToDate
+                                        ? 'You are on the latest version • Checked $lastCheckedLabel'
+                                        : 'Last checked: $lastCheckedLabel',
+                                    style: HsText.caption,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            if (!UpdaterConfig.isStoreBuild || Platform.isAndroid)
+                              GlassButton(
+                                label: isChecking ? 'Checking...' : 'Check for updates',
+                                isLoading: isChecking,
+                                height: 36,
+                                fontSize: 12,
+                                variant: GlassButtonVariant.secondary,
+                                onPressed: isChecking
+                                    ? null
+                                    : () => ref
+                                        .read(updaterProvider.notifier)
+                                        .checkForUpdates(manual: true),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (!UpdaterConfig.isStoreBuild) ...[
+                        const Divider(height: 1, color: HsColors.glassStroke),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            'Check for updates automatically',
+                            style: HsText.title.copyWith(fontSize: 14),
+                          ),
+                          subtitle: Text(
+                            'Check on launch every 24 hours',
+                            style: HsText.caption,
+                          ),
+                          value: settings.autoCheckUpdates,
+                          onChanged: (val) {
+                            ref
+                                .read(settingsProvider.notifier)
+                                .update((s) => s.copyWith(autoCheckUpdates: val));
+                          },
+                        ),
+                        const Divider(height: 1, color: HsColors.glassStroke),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(
+                            'Include beta releases',
+                            style: HsText.title.copyWith(fontSize: 14),
+                          ),
+                          subtitle: Text(
+                            'Receive early preview builds before stable release',
+                            style: HsText.caption,
+                          ),
+                          value: settings.includeBetaUpdates,
+                          onChanged: (val) {
+                            ref
+                                .read(settingsProvider.notifier)
+                                .update((s) => s.copyWith(includeBetaUpdates: val));
+                          },
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              },
+            ),
+
             const SizedBox(height: 32),
 
             // ── App Info ──────────────────────────────────────────────────────
@@ -459,7 +573,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  Text('HotShare P2P • v1.0.0', style: HsText.caption),
+                  Text(
+                    'HotShare P2P • v${ref.watch(updaterProvider).installedVersion}',
+                    style: HsText.caption,
+                  ),
                   const SizedBox(height: 4),
                   Text('Zero-Cloud Local Wi-Fi Direct Transfer', style: HsText.micro),
                 ],

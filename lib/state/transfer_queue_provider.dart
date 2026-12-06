@@ -106,13 +106,18 @@ class TransferQueueNotifier extends Notifier<BatchQueueState> {
   /// Called when a batch of outgoing files or directories is selected for sending.
   Future<void> enqueueOutgoingFiles(List<String> paths) async {
     final payloads = await expandPaths(paths);
+    enqueueOutgoingPayloads(payloads);
+  }
+
+  /// Enqueues pre-resolved [FilePayload] items immediately without re-scanning disk.
+  void enqueueOutgoingPayloads(List<FilePayload> payloads) {
     final items = <TransferQueueItem>[];
     for (int i = 0; i < payloads.length; i++) {
       final p = payloads[i];
       items.add(TransferQueueItem(
         id: 'out_${DateTime.now().microsecondsSinceEpoch}_$i',
         name: p.relativePath,
-        localPath: p.file.path,
+        localPath: p.file.path.isNotEmpty ? p.file.path : null,
         size: p.size,
         isSending: true,
         status: i == 0 ? QueueItemStatus.transferring : QueueItemStatus.queued,

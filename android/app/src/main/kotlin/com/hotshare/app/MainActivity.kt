@@ -1,9 +1,14 @@
 package com.hotshare.app
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -15,8 +20,13 @@ import kotlin.concurrent.thread
 class MainActivity : FlutterActivity() {
     private val channelName = "com.hotshare.app/share_target"
     private val clipboardChannelName = "com.hotshare.app/clipboard"
+    private val updaterChannelName = "com.hotshare.app/updater"
+    private val pickFilesRequestCode = 7001
+
     private var methodChannel: MethodChannel? = null
     private var clipboardChannel: MethodChannel? = null
+    private var updaterChannel: MethodChannel? = null
+    private var pendingPickResult: MethodChannel.Result? = null
     private var pendingSharedFiles = mutableListOf<String>()
     private var pendingSharedText: String? = null
 
@@ -25,6 +35,44 @@ class MainActivity : FlutterActivity() {
         methodChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName).apply {
             setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "pickFilesFast" -> {
+                        if (pendingPickResult != null) {
+                            result.error("PICK_IN_PROGRESS", "File picker already open", null)
+                            return@setMethodCallHandler
+                        }
+                        pendingPickResult = result
+                        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(intent, pickFilesRequestCode)
+                    }
+                    "stageContentUri" -> {
+                        val uriStr = call.argument<String>("uri")
+                        val name = call.argument<String>("name") ?: "file_${System.currentTimeMillis()}"
+                        if (uriStr == null) {
+                            result.success(null)
+                            return@setMethodCallHandler
+                        }
+                        thread {
+                            try {
+                                val uri = Uri.parse(uriStr)
+                                val cacheFolder = File(cacheDir, "share_incoming").apply { mkdirs() }
+                                val destDir = File(cacheFolder, UUID.randomUUID().toString()).apply { mkdirs() }
+                                val destFile = File(destDir, name)
+                                contentResolver.openInputStream(uri)?.use { input ->
+                                    FileOutputStream(destFile).use { output ->
+                                        input.copyTo(output)
+                                    }
+                                }
+                                runOnUiThread { result.success(destFile.absolutePath) }
+                            } catch (e: Exception) {
+                                runOnUiThread { result.error("STAGE_ERROR", e.message, null) }
+                            }
+                        }
+                    }
                     "getInitialSharedFiles" -> {
                         val files = ArrayList(pendingSharedFiles)
                         pendingSharedFiles.clear()
@@ -84,6 +132,33 @@ class MainActivity : FlutterActivity() {
                         } catch (e: Exception) {
                             result.error("CLIPBOARD_ERROR", e.message, null)
                         }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
+
+        updaterChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, updaterChannelName).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "canRequestPackageInstalls" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            result.success(packageManager.canRequestPackageInstalls())
+                        } else {
+                            result.success(true)
+                        }
+                    }
+                    "openUnknownAppSourcesSettings" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val intent = Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:$packageName")
+                            ).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                        }
+                        result.success(true)
                     }
                     else -> result.notImplemented()
                 }
@@ -222,5 +297,107 @@ class MainActivity : FlutterActivity() {
                 File(cacheDir, "share_incoming").deleteRecursively()
             } catch (_: Exception) {}
         }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == pickFilesRequestCode) {
+            val result = pendingPickResult
+            pendingPickResult = null
+            if (result == null) return
+
+            if (resultCode != Activity.RESULT_OK || data == null) {
+                result.success(emptyList<Map<String, Any?>>())
+                return
+            }
+
+            thread {
+                val uris = mutableListOf<Uri>()
+                val clipData = data.clipData
+                if (clipData != null) {
+                    for (i in 0 until clipData.itemCount) {
+                        clipData.getItemAt(i)?.uri?.let { uris.add(it) }
+                    }
+                } else {
+                    data.data?.let { uris.add(it) }
+                }
+
+                val picked = uris.map { uri ->
+                    val meta = getUriMetadata(uri)
+                    val directPath = tryResolveDirectPath(uri)
+                    mapOf(
+                        "path" to directPath,
+                        "uri" to uri.toString(),
+                        "name" to meta.first,
+                        "size" to meta.second
+                    )
+                }
+
+                runOnUiThread {
+                    result.success(picked)
+                }
+            }
+        }
+    }
+
+    private fun getUriMetadata(uri: Uri): Pair<String, Long> {
+        var name = uri.lastPathSegment ?: "file_${System.currentTimeMillis()}"
+        var size = 0L
+        if (uri.scheme == "content") {
+            try {
+                contentResolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val nameIdx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                        if (nameIdx != -1) {
+                            cursor.getString(nameIdx)?.let { name = it }
+                        }
+                        val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        if (sizeIdx != -1 && !cursor.isNull(sizeIdx)) {
+                            size = cursor.getLong(sizeIdx)
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        return Pair(name, size)
+    }
+
+    private fun tryResolveDirectPath(uri: Uri): String? {
+        try {
+            if ("file".equals(uri.scheme, ignoreCase = true)) {
+                val p = uri.path
+                if (p != null && File(p).canRead()) return p
+            }
+            if (DocumentsContract.isDocumentUri(this, uri)) {
+                val docId = DocumentsContract.getDocumentId(uri)
+                when (uri.authority) {
+                    "com.android.externalstorage.documents" -> {
+                        val split = docId.split(":")
+                        if (split.size >= 2 && "primary".equals(split[0], ignoreCase = true)) {
+                            val candidate = File(Environment.getExternalStorageDirectory(), split[1])
+                            if (candidate.exists() && candidate.canRead()) {
+                                return candidate.absolutePath
+                            }
+                        }
+                    }
+                    "com.android.providers.downloads.documents" -> {
+                        if (docId.startsWith("raw:")) {
+                            val candidate = File(docId.removePrefix("raw:"))
+                            if (candidate.exists() && candidate.canRead()) {
+                                return candidate.absolutePath
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return null
     }
 }

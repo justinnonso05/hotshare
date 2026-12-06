@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/clipboard/clipboard_service.dart';
 import '../core/platform/share_target_service.dart';
 import '../data/settings/app_settings.dart';
+import '../state/updater_provider.dart';
 import '../ui/design_system/design_system.dart';
 import '../ui/features/clipboard/clipboard_screen.dart';
 import '../ui/features/devices/devices_screen.dart';
@@ -15,6 +16,7 @@ import '../ui/features/nearby/nearby_screen.dart';
 import '../ui/features/settings/settings_screen.dart';
 import '../ui/features/share_target/quick_send_sheet.dart';
 import '../ui/features/splash/splash_screen.dart';
+import '../ui/features/updater/update_dialog.dart';
 import 'shell_desktop.dart';
 import 'shell_mobile.dart';
 
@@ -160,6 +162,7 @@ class _PlatformShellState extends ConsumerState<_PlatformShell>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       ClipboardService.instance.onAppResumed();
+      ref.read(updaterProvider.notifier).onAppResumed();
     }
   }
 
@@ -175,27 +178,27 @@ class _PlatformShellState extends ConsumerState<_PlatformShell>
     // Keep ClipboardService bound to settings and engine events
     ref.watch(clipboardServiceProvider);
 
-    if (Platform.isWindows) {
-      return DesktopShell(
-        railItems: desktopRailItems,
-        pages: const [
-          NearbyScreen(),
-          HistoryScreen(),
-          ClipboardScreen(),
-          DevicesScreen(),
-          SettingsScreen(),
-        ],
-      );
-    }
+    final Widget shell = Platform.isWindows
+        ? DesktopShell(
+            railItems: desktopRailItems,
+            pages: const [
+              NearbyScreen(),
+              HistoryScreen(),
+              ClipboardScreen(),
+              DevicesScreen(),
+              SettingsScreen(),
+            ],
+          )
+        : MobileShell(
+            pages: const [
+              NearbyScreen(),
+              HistoryScreen(),
+              ClipboardScreen(),
+              DevicesScreen(),
+              SettingsScreen(),
+            ],
+          );
 
-    return MobileShell(
-      pages: const [
-        NearbyScreen(),
-        HistoryScreen(),
-        ClipboardScreen(),
-        DevicesScreen(),
-        SettingsScreen(),
-      ],
-    );
+    return UpdaterHost(child: shell);
   }
 }
