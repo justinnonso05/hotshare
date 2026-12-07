@@ -10,3 +10,4 @@ export 'hs_colors.dart';
 export 'hs_text.dart';
 export 'status_dot.dart';
 export 'transfer_ring.dart';
+export 'transfer_swipe_tile.dart';

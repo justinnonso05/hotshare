@@ -215,6 +215,24 @@ class TransferQueueNotifier extends Notifier<BatchQueueState> {
     }
   }
 
+  void removeItem(String id) {
+    final currentItems = state.items.where((i) => i.id != id).toList();
+    if (currentItems.isEmpty) {
+      state = const BatchQueueState();
+      return;
+    }
+    final allDone = currentItems.every(
+      (i) =>
+          i.status == QueueItemStatus.completed ||
+          i.status == QueueItemStatus.failed ||
+          i.status == QueueItemStatus.cancelled,
+    );
+    state = BatchQueueState(
+      items: currentItems,
+      isActive: !allDone,
+    );
+  }
+
   void clearQueue() {
     state = const BatchQueueState();
   }

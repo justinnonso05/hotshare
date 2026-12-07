@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:path_provider/path_provider.dart';
 
+import '../platform/share_target_service.dart';
+
 /// Classifies file types and resolves platform-specific destination directories.
 class StorageResolver {
   /// Classifies file kind based on file extension.
@@ -99,6 +101,24 @@ class StorageResolver {
     } catch (_) {
       return true;
     }
+  }
+
+  /// Opens a completed transfer file with the OS default viewer / "Open with" chooser.
+  static Future<void> openTransferFile(String filePath) async {
+    if (Platform.isAndroid && filePath.startsWith('content://')) {
+      await ShareTargetService.instance.openFileUri(filePath);
+      return;
+    }
+    await OpenFilex.open(filePath);
+  }
+
+  /// Opens the native OS share tray for [filePath] on Android, or reveals it in Explorer on Windows.
+  static Future<void> shareTransferFile(String filePath) async {
+    if (Platform.isAndroid) {
+      await ShareTargetService.instance.shareFile(filePath);
+      return;
+    }
+    await showInFileManager(filePath);
   }
 
   /// Opens the file or reveals it in the platform file manager.

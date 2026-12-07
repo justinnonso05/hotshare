@@ -126,90 +126,99 @@ class TransferQueueCard extends ConsumerWidget {
     final isDone = item.status == QueueItemStatus.completed;
     final isTransferring = item.status == QueueItemStatus.transferring;
 
-    return GlassSurface(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              FileGlyph(kind: kind, ext: ext, size: 36),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      item.name,
-                      style: HsText.title.copyWith(fontSize: 14),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      isTransferring
-                          ? '${formatBytes((item.size * item.progress).toInt())} of ${formatBytes(item.size)} • ${formatBytes(item.speedBytesPerSec.round())}/s'
-                          : (isDone
-                              ? '${formatBytes(item.size)} • Completed'
-                              : (item.status == QueueItemStatus.failed
-                                  ? 'Transfer failed'
-                                  : (item.status == QueueItemStatus.cancelled
-                                      ? 'Cancelled'
-                                      : 'Queued'))),
-                      style: HsText.caption.copyWith(fontSize: 11),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (isTransferring) ...[
-                Text(
-                  '${(item.progress * 100).toInt()}%',
-                  style: HsText.headline.copyWith(
-                    fontSize: 15,
-                    color: HsColors.glowHot,
-                    fontWeight: FontWeight.bold,
+    final canOpen = isDone && item.localPath != null && item.localPath!.isNotEmpty;
+
+    return TransferSwipeTile(
+      itemKey: ValueKey('single_${item.id}'),
+      borderRadius: HsColors.radiusCard,
+      onTap: canOpen ? () => StorageResolver.openTransferFile(item.localPath!) : null,
+      onDelete: () => ref.read(transferQueueProvider.notifier).clearQueue(),
+      onShare: canOpen ? () => StorageResolver.shareTransferFile(item.localPath!) : null,
+      child: GlassSurface(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                FileGlyph(kind: kind, ext: ext, size: 36),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        item.name,
+                        style: HsText.title.copyWith(fontSize: 14),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        isTransferring
+                            ? '${formatBytes((item.size * item.progress).toInt())} of ${formatBytes(item.size)} • ${formatBytes(item.speedBytesPerSec.round())}/s'
+                            : (isDone
+                                ? '${formatBytes(item.size)} • Completed'
+                                : (item.status == QueueItemStatus.failed
+                                    ? 'Transfer failed'
+                                    : (item.status == QueueItemStatus.cancelled
+                                        ? 'Cancelled'
+                                        : 'Queued'))),
+                        style: HsText.caption.copyWith(fontSize: 11),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 8),
-                IconButton(
-                  tooltip: 'Cancel Transfer',
-                  icon: const Icon(Icons.cancel_outlined, size: 20, color: HsColors.danger),
-                  onPressed: () {
-                    ref.read(engineProvider).send(CancelTransferCommand(item.id));
-                    ref.read(transferQueueProvider.notifier).cancelItem(item.id);
-                  },
-                ),
-              ] else if (isDone) ...[
-                const Icon(Icons.check_circle_rounded, color: HsColors.success, size: 22),
-                const SizedBox(width: 6),
-                IconButton(
-                  tooltip: 'Dismiss',
-                  icon: const Icon(Icons.close_rounded, size: 18, color: HsColors.textTertiary),
-                  onPressed: () => ref.read(transferQueueProvider.notifier).clearQueue(),
-                ),
-              ] else ...[
-                IconButton(
-                  tooltip: 'Dismiss',
-                  icon: const Icon(Icons.close_rounded, size: 18, color: HsColors.textTertiary),
-                  onPressed: () => ref.read(transferQueueProvider.notifier).clearQueue(),
-                ),
+                if (isTransferring) ...[
+                  Text(
+                    '${(item.progress * 100).toInt()}%',
+                    style: HsText.headline.copyWith(
+                      fontSize: 15,
+                      color: HsColors.glowHot,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'Cancel Transfer',
+                    icon: const Icon(Icons.cancel_outlined, size: 20, color: HsColors.danger),
+                    onPressed: () {
+                      ref.read(engineProvider).send(CancelTransferCommand(item.id));
+                      ref.read(transferQueueProvider.notifier).cancelItem(item.id);
+                    },
+                  ),
+                ] else if (isDone) ...[
+                  const Icon(Icons.check_circle_rounded, color: HsColors.success, size: 22),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: 'Dismiss',
+                    icon: const Icon(Icons.close_rounded, size: 18, color: HsColors.textTertiary),
+                    onPressed: () => ref.read(transferQueueProvider.notifier).clearQueue(),
+                  ),
+                ] else ...[
+                  IconButton(
+                    tooltip: 'Dismiss',
+                    icon: const Icon(Icons.close_rounded, size: 18, color: HsColors.textTertiary),
+                    onPressed: () => ref.read(transferQueueProvider.notifier).clearQueue(),
+                  ),
+                ],
               ],
-            ],
-          ),
-          if (isTransferring) ...[
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(3),
-              child: LinearProgressIndicator(
-                value: item.progress.clamp(0.0, 1.0),
-                minHeight: 4,
-                backgroundColor: HsColors.glassFillStrong,
-                valueColor: const AlwaysStoppedAnimation<Color>(HsColors.accentPrimary),
-              ),
             ),
+            if (isTransferring) ...[
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(3),
+                child: LinearProgressIndicator(
+                  value: item.progress.clamp(0.0, 1.0),
+                  minHeight: 4,
+                  backgroundColor: HsColors.glassFillStrong,
+                  valueColor: const AlwaysStoppedAnimation<Color>(HsColors.accentPrimary),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }
@@ -254,9 +263,22 @@ class TransferQueueCard extends ConsumerWidget {
         break;
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      decoration: BoxDecoration(
+    final canOpen = item.status == QueueItemStatus.completed &&
+        item.localPath != null &&
+        item.localPath!.isNotEmpty;
+    final canDismiss = item.status != QueueItemStatus.transferring;
+
+    return TransferSwipeTile(
+      itemKey: ValueKey('queue_${item.id}'),
+      borderRadius: 10,
+      onTap: canOpen ? () => StorageResolver.openTransferFile(item.localPath!) : null,
+      onDelete: canDismiss
+          ? () => ref.read(transferQueueProvider.notifier).removeItem(item.id)
+          : null,
+      onShare: canOpen ? () => StorageResolver.shareTransferFile(item.localPath!) : null,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
         color: item.status == QueueItemStatus.transferring
             ? HsColors.glowMid.withAlpha(20)
             : HsColors.glassFillStrong.withAlpha(40),
@@ -330,6 +352,7 @@ class TransferQueueCard extends ConsumerWidget {
           ],
         ],
       ),
+    ),
     );
   }
 }

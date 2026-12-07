@@ -220,7 +220,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 }
 
-class _TransferRow extends StatelessWidget {
+class _TransferRow extends ConsumerWidget {
   final Transfer transfer;
 
   const _TransferRow({required this.transfer});
@@ -232,70 +232,80 @@ class _TransferRow extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final time =
         '${transfer.startedAt.hour.toString().padLeft(2, '0')}:${transfer.startedAt.minute.toString().padLeft(2, '0')}';
+    final canOpen = transfer.status == 'done' &&
+        transfer.localPath != null &&
+        transfer.localPath!.isNotEmpty;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      child: Row(
-        children: [
-          // File glyph
-          FileGlyph(kind: transfer.kind, ext: _ext, size: 42),
-          const SizedBox(width: 14),
+    return TransferSwipeTile(
+      itemKey: ValueKey('history_${transfer.id}'),
+      borderRadius: 0,
+      onTap: canOpen ? () => StorageResolver.openTransferFile(transfer.localPath!) : null,
+      onDelete: () => ref.read(databaseProvider).deleteTransfer(transfer.id),
+      onShare: canOpen ? () => StorageResolver.shareTransferFile(transfer.localPath!) : null,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Row(
+          children: [
+            // File glyph
+            FileGlyph(kind: transfer.kind, ext: _ext, size: 42),
+            const SizedBox(width: 14),
 
-          // Name / meta
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  transfer.name,
-                  style: HsText.body.copyWith(
-                    color: HsColors.textPrimary,
-                    fontSize: 14,
+            // Name / meta
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    transfer.name,
+                    style: HsText.body.copyWith(
+                      color: HsColors.textPrimary,
+                      fontSize: 14,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  '${formatBytes(transfer.size)}  •  $time',
-                  style: HsText.caption,
-                ),
-              ],
+                  const SizedBox(height: 3),
+                  Text(
+                    '${formatBytes(transfer.size)}  •  $time',
+                    style: HsText.caption,
+                  ),
+                ],
+              ),
             ),
-          ),
 
-          const SizedBox(width: 8),
+            const SizedBox(width: 8),
 
-          // Direction icon
-          Icon(
-            transfer.direction == 'out'
-                ? Icons.upload_rounded
-                : Icons.download_rounded,
-            size: 16,
-            color: transfer.direction == 'out'
-                ? HsColors.glowHot
-                : HsColors.success,
-          ),
-
-          const SizedBox(width: 8),
-
-          // Status chip
-          _StatusChip(status: transfer.status),
-
-          // Open / show button (if saved locally)
-          if (transfer.localPath != null) ...[
-            const SizedBox(width: 4),
-            GestureDetector(
-              onTap: () =>
-                  StorageResolver.showInFileManager(transfer.localPath!),
-              child: const Icon(Icons.folder_open_rounded,
-                  size: 18, color: HsColors.textTertiary),
+            // Direction icon
+            Icon(
+              transfer.direction == 'out'
+                  ? Icons.upload_rounded
+                  : Icons.download_rounded,
+              size: 16,
+              color: transfer.direction == 'out'
+                  ? HsColors.glowHot
+                  : HsColors.success,
             ),
+
+            const SizedBox(width: 8),
+
+            // Status chip
+            _StatusChip(status: transfer.status),
+
+            // Open / show button (if saved locally)
+            if (transfer.localPath != null) ...[
+              const SizedBox(width: 4),
+              GestureDetector(
+                onTap: () =>
+                    StorageResolver.showInFileManager(transfer.localPath!),
+                child: const Icon(Icons.folder_open_rounded,
+                    size: 18, color: HsColors.textTertiary),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

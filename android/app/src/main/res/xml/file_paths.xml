@@ -3,4 +3,5 @@
     <cache-path name="updater_cache" path="." />
     <external-cache-path name="updater_ext_cache" path="." />
     <files-path name="updater_files" path="." />
+    <external-path name="external_files" path="." />
 </paths>

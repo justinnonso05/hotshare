@@ -1,8 +1,12 @@
 param(
-    [string]$Version = "1.2.0",
-    [int]$Build = 12,
+    [string]$Version = "1.2.1",
+    [int]$Build = 13,
     [string]$MinSupported = "1.0.0",
-    [string[]]$Notes = @("Instant multi-file & large video selection on Android", "In-app self-updater for Windows and Android"),
+    [string[]]$Notes = @(
+        "Tap any completed transfer to open it directly, swipe right to delete, or swipe left to share",
+        "Android 15+ Scoped Storage MediaStore fallback, SAF folder picker, and immediate cache cleanup",
+        "User-friendly updater errors and clipboard text overflow fixes"
+    ),
     [switch]$Beta,
     [switch]$SkipBuild
 )

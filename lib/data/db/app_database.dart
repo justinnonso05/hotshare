@@ -185,6 +185,10 @@ class AppDatabase extends _$AppDatabase {
     return (delete(transfers)..where((tbl) => tbl.startedAt.isSmallerThanValue(cutoff))).go();
   }
 
+  Future<int> deleteTransfer(String id) {
+    return (delete(transfers)..where((tbl) => tbl.id.equals(id))).go();
+  }
+
   Future<int> clearAllTransfers() {
     return delete(transfers).go();
   }

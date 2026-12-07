@@ -134,6 +134,26 @@ class ShareTargetService {
     }
   }
 
+  /// Opens a `content://` URI on Android using the system app chooser.
+  Future<bool> openFileUri(String uri) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('openFileUri', {'uri': uri}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Launches the native Android OS share tray for a local file path or `content://` URI.
+  Future<bool> shareFile(String path) async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _channel.invokeMethod<bool>('shareFile', {'path': path}) ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // ── Windows Explorer Integrations ──────────────────────────────────────────
 
   /// Path to Windows SendTo directory.

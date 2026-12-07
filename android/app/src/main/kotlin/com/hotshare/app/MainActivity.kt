@@ -169,6 +169,62 @@ class MainActivity : FlutterActivity() {
                             }
                         }
                     }
+                    "openFileUri" -> {
+                        val uriStr = call.argument<String>("uri")
+                        if (uriStr.isNullOrBlank()) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            val uri = Uri.parse(uriStr)
+                            val mime = contentResolver.getType(uri) ?: "*/*"
+                            val intent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(uri, mime)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(Intent.createChooser(intent, null))
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
+                    "shareFile" -> {
+                        val path = call.argument<String>("path")
+                        if (path.isNullOrBlank()) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            val uri: Uri = if (path.startsWith("content://")) {
+                                Uri.parse(path)
+                            } else {
+                                val file = File(path)
+                                if (!file.exists()) {
+                                    result.success(false)
+                                    return@setMethodCallHandler
+                                }
+                                androidx.core.content.FileProvider.getUriForFile(
+                                    this@MainActivity,
+                                    "$packageName.fileprovider",
+                                    file
+                                )
+                            }
+                            val ext = path.substringAfterLast('.', "").lowercase()
+                            val mime = contentResolver.getType(uri)
+                                ?: android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
+                                ?: "*/*"
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = mime
+                                putExtra(Intent.EXTRA_STREAM, uri)
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            }
+                            startActivity(Intent.createChooser(shareIntent, "Share file"))
+                            result.success(true)
+                        } catch (e: Exception) {
+                            result.success(false)
+                        }
+                    }
                     "getInitialSharedFiles" -> {
                         val files = ArrayList(pendingSharedFiles)
                         pendingSharedFiles.clear()

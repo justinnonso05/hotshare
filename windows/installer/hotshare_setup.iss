@@ -3,7 +3,7 @@
 ; bundled VC++ runtime DLLs, and conditional VC++ Redistributable fallback.
 
 #define MyAppName "HotShare"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "1.2.1"
 #define MyAppPublisher "HotShare Team"
 #define MyAppURL "https://github.com/justinnonso05/hotshare"
 #define MyAppExeName "hotshare.exe"
